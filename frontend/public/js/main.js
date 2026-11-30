@@ -435,8 +435,41 @@ async function saveProfile() {
 }
 
 // ──────────────────────────────────────────────────────────────────
-// APP SHELL RENDER
+// APP SHELL RENDER & SELECTOR DE ROLES
 // ──────────────────────────────────────────────────────────────────
+function toggleRoleDropdown(e) {
+  if (e) {
+    if (e.stopPropagation) e.stopPropagation();
+    if (e.preventDefault) e.preventDefault();
+  }
+  const dropdown = document.getElementById('custom-role-dropdown');
+  if (dropdown) {
+    const isVisible = dropdown.classList.contains('open') || dropdown.style.display === 'block';
+    if (isVisible) {
+      dropdown.classList.remove('open');
+      dropdown.style.display = 'none';
+    } else {
+      dropdown.classList.add('open');
+      dropdown.style.display = 'block';
+    }
+  }
+}
+window.toggleRoleDropdown = toggleRoleDropdown;
+
+function selectRoleFromDropdown(role, e) {
+  if (e) {
+    if (e.stopPropagation) e.stopPropagation();
+    if (e.preventDefault) e.preventDefault();
+  }
+  const dropdown = document.getElementById('custom-role-dropdown');
+  if (dropdown) {
+    dropdown.classList.remove('open');
+    dropdown.style.display = 'none';
+  }
+  window.switchRole(role);
+}
+window.selectRoleFromDropdown = selectRoleFromDropdown;
+
 function renderAppShell(view = null) {
   const user = State.currentUser;
   if (!user) { showLogin(); return; }
@@ -496,7 +529,7 @@ function renderAppShell(view = null) {
       </div>
       <!-- Usuario con selector de rol desplegable personalizado -->
       <div class="role-switcher-container" style="position:relative;">
-        <div class="role-switcher" onclick="toggleRoleDropdown(event)" title="Cambiar rol activo" style="cursor:pointer; display:flex; align-items:center; gap:8px; padding:5px 12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; transition:all 0.2s ease;">
+        <div class="role-switcher" onclick="toggleRoleDropdown(event)" title="Cambiar rol activo" style="cursor:pointer; display:flex; align-items:center; gap:8px; padding:5px 12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; transition:all 0.2s ease; user-select:none; -webkit-user-select:none;">
           <div class="role-avatar" style="background:${getAvatarColor(user.nombre)}; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:0.75rem;">
             ${getInitials(user.nombre)}
           </div>
@@ -12608,7 +12641,7 @@ const _windowExports = {
   quickAddCandidateNote, openCandidateDetailModalLegacy, deleteCandidateProfile,
   acceptCandidate, rejectCandidate, reviewDoc, showRejectModal, addQuickNote,
   selectMatchCand, selectMatchVac, ejecutarMatch, notificarAsesorRiesgo,
-  guardarCalif, registrarExamen, subirMaterial, simulateUpload, uploadDocSimulate,
+  guardarCalif, registrarExamen, subirMaterial, simulateUpload,
   playVideo, solicitarEntrevista, confirmarEntrevista, toggleVacante, deleteVacante,
   crearVacante, setStars, enviarFeedback, registrarCandidatoSocio, simulateExcelUpload,
   downloadTemplate, openCVForCandidate, switchCVTab, saveCVForm, selectCandidateForCV,

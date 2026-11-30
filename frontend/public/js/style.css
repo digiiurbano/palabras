@@ -1008,7 +1008,22 @@ ul, ol { list-style: none; }
 .role-name  { font-size:.8125rem; font-weight:700; color:var(--slate-900); line-height:1; }
 .role-label { font-size:.7rem; color:var(--slate-500); }
 
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Custom Role Dropdown */
+.role-switcher {
+  user-select: none;
+  -webkit-user-select: none;
+}
 .custom-role-dropdown {
   display: none;
   position: absolute;
@@ -1021,6 +1036,8 @@ ul, ol { list-style: none; }
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
   z-index: 99999 !important;
   padding: 6px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .custom-role-dropdown.open {
   display: block !important;
