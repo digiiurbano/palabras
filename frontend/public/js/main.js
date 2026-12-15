@@ -353,9 +353,7 @@ function quickLogin(target) {
   if (!emailInput) return;
   const correos = {
     jose: 'jose.wiechens@jnpalabras.com',
-    admin: 'admin@jnpalabras.com',
-    asesor: 'asesor@jnpalabras.com',
-    candidato: 'candidato@jnpalabras.com'
+    admin: 'admin@jnpalabras.com'
   };
   if (correos[target]) emailInput.value = correos[target];
   if (passInput) passInput.focus();
@@ -2216,7 +2214,7 @@ function updateB2BCRMModalView() {
             <button class="btn btn-xs btn-outline" onclick="navigator.clipboard.writeText(this.nextElementSibling?.innerText || '')">Copiar</button>
           </div>
           <div style="font-size:0.85rem; color:#334155; line-height:1.5; font-style:italic; background:#f8fafc; padding:10px; border-radius:6px;">
-            "Guten Tag Frau/Herr ${contacto}, mein Name ist Carlos Martínez von der <strong>JN Palabras GmbH</strong> mit Hauptsitz in Heidelberg.<br><br>
+            "Guten Tag Frau/Herr ${contacto}, mein Name ist ${State.currentUser ? State.currentUser.nombre : ''} von der <strong>JN Palabras GmbH</strong> mit Hauptsitz in Heidelberg.<br><br>
             Wir begleiten hochqualifizierte lateinamerikanische <strong>Pflegefachkräfte und Fachärzte</strong> bei ihrer Anerkennung und nachhaltigen Integration in deutsche Krankenhäuser. Ich melde mich bezüglich Ihres aktuellen Personalbedarfs im Bereich <strong>${specs}</strong> in ${clinica}. Haben Sie zwei Minuten für einen kurzen Austausch?"
           </div>
 
@@ -2937,49 +2935,7 @@ function getAdvisorAgendaTasks() {
     const raw = localStorage.getItem('jnp_advisor_tasks');
     if (raw) return JSON.parse(raw);
   } catch(e) {}
-  const defaults = [
-    {
-      id: 't-1',
-      tipo: 'llamada',
-      candidatoId: 'cand-001',
-      candidatoNombre: 'Luis Villacis',
-      telefono: '+593 99 123 4567',
-      hora: '10:00 AM',
-      titulo: 'Llamada introductoria: diagnóstico de perfil y validación de título',
-      completada: false
-    },
-    {
-      id: 't-2',
-      tipo: 'zoom',
-      candidatoId: 'cand-002',
-      candidatoNombre: 'Dra. Camila Morales',
-      telefono: '+57 310 987 6543',
-      hora: '11:30 AM',
-      enlace: 'https://meet.google.com/jnp-aleman-med',
-      titulo: 'Enviar enlace Google Meet y confirmar por WhatsApp para entrevista con Klinikum',
-      completada: false
-    },
-    {
-      id: 't-3',
-      tipo: 'expediente',
-      candidatoId: 'cand-003',
-      candidatoNombre: 'Lic. Roberto Gómez',
-      telefono: '+51 987 654 321',
-      hora: '02:00 PM',
-      titulo: 'Revisar certificado de idioma Goethe B1 cargado en la plataforma',
-      completada: false
-    },
-    {
-      id: 't-4',
-      tipo: 'visa',
-      candidatoId: 'cand-005',
-      candidatoNombre: 'Lic. Andrés Paredes',
-      telefono: '+593 98 765 4321',
-      hora: '04:30 PM',
-      titulo: 'Confirmar pago de tasas consulares y turno en embajada alemana',
-      completada: true
-    }
-  ];
+  const defaults = [];
   try {
     localStorage.setItem('jnp_advisor_tasks', JSON.stringify(defaults));
   } catch(e) {}
@@ -3280,78 +3236,13 @@ function openQuickNoteModal(candidatoId) {
 function getAdvisorNotifications() {
   const currentUserId = State.currentUser ? State.currentUser.id : null;
   let notifs = DB.getNotificaciones(currentUserId);
-  if (!notifs || notifs.length === 0) {
-    notifs = [
-      {
-        id: 'notif-1',
-        tipo: 'documento',
-        iconName: 'fileCheck',
-        iconClass: 'info',
-        titulo: 'Nuevo Certificado B2 Subido',
-        descripcion: 'Dra. Camila Morales ha cargado su certificado Goethe-Zertifikat B2 para homologación.',
-        tiempo: 'Hace 25 min',
-        candidatoId: 'cand-002'
-      },
-      {
-        id: 'notif-2',
-        tipo: 'clinica',
-        iconName: 'shieldCheck',
-        iconClass: 'success',
-        titulo: 'Entrevista Confirmada por Klinikum',
-        descripcion: 'Klinikum Stuttgart confirmó fecha de entrevista técnica para Luis Villacis.',
-        tiempo: 'Hace 2 horas',
-        candidatoId: 'cand-001'
-      },
-      {
-        id: 'notif-3',
-        tipo: 'visa',
-        iconName: 'plane',
-        iconClass: 'info',
-        titulo: 'Cita en Embajada Alemana Asignada',
-        descripcion: 'Se confirmó turno consular en Quito para visado de trabajo de Luis Villacis.',
-        tiempo: 'Ayer',
-        candidatoId: 'cand-001'
-      },
-      {
-        id: 'notif-4',
-        tipo: 'alerta',
-        iconName: 'alertTriangle',
-        iconClass: 'warning',
-        titulo: 'Expediente Pendiente de Traducción',
-        descripcion: 'Faltan 2 sellos apostillados en el título de Lic. Enfermería antes del envío.',
-        tiempo: 'Hace 1 día',
-        candidatoId: 'cand-001'
-      }
-    ];
-  }
+  if (!Array.isArray(notifs)) notifs = [];
   return notifs;
 }
 
 // ── MENSAJES Y NOTAS RECIENTES DEL ASESOR ──────────────────────────
 function getAdvisorRecentNotes() {
   const allNotes = (DB.get().notas || []).slice(0, 5);
-  if (allNotes.length === 0) {
-    return [
-      {
-        candidato: 'Luis Villacis',
-        autor: 'Carlos Martínez',
-        fecha: 'Hoy, 09:30 AM',
-        texto: 'Llamada de validación de título. Candidato muy receptivo, confirma interés en iniciar curso de alemán médico intensivo.'
-      },
-      {
-        candidato: 'Dra. Camila Morales',
-        autor: 'Mariana Vega',
-        fecha: 'Ayer, 04:15 PM',
-        texto: 'Documentación para Anerkennung enviada a la oficina de Stuttgart. Esperando respuesta de equivalencia.'
-      },
-      {
-        candidato: 'Prueba',
-        autor: 'Carlos Martínez',
-        fecha: 'Hace 2 días',
-        texto: 'Perfil registrado para prueba de onboarding. Verificando datos iniciales y nivel de idioma.'
-      }
-    ];
-  }
   return allNotes.map(n => {
     const cand = DB.getCandidatoById(n.id_candidato);
     return {
@@ -4207,8 +4098,8 @@ function initKanban() {
         showToast('Candidato movido', `${c?.nombre || 'Candidato'} → ${newCol}`, 'success');
         if (newCol === 'Colocado') {
           showToast('🎉 ¡Colocación exitosa!', `${c?.nombre || 'Candidato'} ha sido colocado exitosamente en Alemania.`, 'success', 6000);
-          DB.addNotificacion({
-            id_usuario_dest: c?.id_usuario || 'u-cand-001',
+          if (c?.id_usuario) DB.addNotificacion({
+            id_usuario_dest: c.id_usuario,
             tipo: 'Visado_Aprobado',
             titulo: '¡Felicitaciones! Estás colocado/a',
             mensaje: 'Has completado exitosamente el proceso de JN Palabras. ¡Bienvenido/a a Alemania!'
@@ -4817,7 +4708,7 @@ function renderProgramPhasesSummaryHTML(c) {
   const asistencia = c.asistencia_aleman || {};
   const pctAsistencia = asistencia.asistencia_pct || (c.nivel_aleman === 'B2' || c.nivel_aleman === 'C1' ? 95 : 88);
   const hrsAsistencia = asistencia.horas || (c.nivel_aleman === 'B2' ? 160 : 120);
-  const profNombre = asistencia.profesor || 'Dra. Elena Weber';
+  const profNombre = asistencia.profesor || 'Profesor/a';
   const asesorNombre = c.nombre_asesor || 'Nelson Matthiessen';
   const empresaNombre = c.empresa_asignada_nombre || c.empresa || null;
   const vacanteTitulo = c.vacante_asignada_titulo || c.vacante || null;
@@ -5045,7 +4936,7 @@ function renderCandidateProfileHTML(c) {
   const quoteText = latestNota
     ? (isDE && latestNota.contenido_de ? latestNota.contenido_de : latestNota.contenido)
     : (c.notas_internas || (isDE ? 'Der Kandidat verfügt über eine beglaubigte Studienakte und ein ideales Profil für die Anerkennung in Deutschland.' : `El candidato cuenta con expediente académico legalizado y perfil idóneo para el reconocimiento profesional en Alemania.`));
-  const authorName = latestNota && (latestNota.asesor || latestNota.autor) ? (latestNota.asesor || latestNota.autor) : (c.nombre_asesor || 'Carlos Martínez');
+  const authorName = latestNota && (latestNota.asesor || latestNota.autor) ? (latestNota.asesor || latestNota.autor) : (c.nombre_asesor || 'Asesor JN Palabras');
   const authorInitials = getInitials(authorName);
 
   return `
@@ -5362,7 +5253,7 @@ function renderCandidateProfileHTML(c) {
                     </p>
                     <div class="candidate-notes-quote-author">
                       <div class="candidate-notes-author-circle">${getInitials(n.asesor || n.autor || 'CM')}</div>
-                      <div class="candidate-notes-author-name">${n.asesor || n.autor || 'Carlos Martínez'}</div>
+                      <div class="candidate-notes-author-name">${n.asesor || n.autor || 'Asesor'}</div>
                     </div>
                   </div>
                 `).join('')}
@@ -6192,7 +6083,7 @@ function openUpdateGermanProgressModal(candId) {
             </div>
             <div>
               <label class="form-label" style="font-weight:700;">Profesor(a) Encargado(a):</label>
-              <input type="text" id="german-prog-profesor" class="form-input" value="${escapeHtml(asis.profesor || 'Dra. Elena Weber')}" style="border-radius:10px; width:100%;" required />
+              <input type="text" id="german-prog-profesor" class="form-input" value="${escapeHtml(asis.profesor || (State.currentUser ? State.currentUser.nombre : ''))}" style="border-radius:10px; width:100%;" required />
             </div>
           </div>
           <div>
@@ -6217,7 +6108,7 @@ async function confirmUpdateGermanSubmit(e, candId) {
   const nivel = $('german-prog-nivel')?.value;
   const asistencia_pct = parseInt($('german-prog-pct')?.value || 90, 10);
   const horas = parseInt($('german-prog-horas')?.value || 120, 10);
-  const profesor = $('german-prog-profesor')?.value.trim() || 'Dra. Elena Weber';
+  const profesor = $('german-prog-profesor')?.value.trim() || 'Profesor/a';
   const observaciones = $('german-prog-obs')?.value.trim() || '';
 
   await DB.actualizarAsistenciaAleman(candId, {
@@ -8521,7 +8412,7 @@ function renderProfAlertas() {
 
 function notificarAsesorRiesgo(id_cand) {
   const c = DB.getCandidatoById(id_cand);
-  DB.addNotificacion({ id_usuario_dest:'u-asesor-001', tipo:'Alerta_Rendimiento', titulo:'⚠️ Alumno en riesgo', mensaje:`El profesor reporta rendimiento bajo de ${c?.nombre}. Revisar situación.` });
+  DB.notificarAsesores({ tipo:'Alerta_Rendimiento', titulo:'⚠️ Alumno en riesgo', mensaje:`El profesor reporta rendimiento bajo de ${c?.nombre}. Revisar situación.` }, id_cand);
   showToast('Asesor notificado', `Se ha enviado alerta al asesor sobre ${c?.nombre}.`, 'warning');
 }
 
@@ -8855,7 +8746,7 @@ function renderCandAula() {
   const asis = cand?.asistencia_aleman || {};
   const pct = asis.asistencia_pct || 90;
   const horas = asis.horas || 120;
-  const prof = asis.profesor || 'Dra. Elena Weber';
+  const prof = asis.profesor || 'Profesor/a';
   const nivel = cand?.nivel_aleman || 'B1';
 
   return `
@@ -9184,6 +9075,9 @@ function confirmarEntrevista() {
   
   DB.addEntrevista({ 
     id_matching: 'match-new', 
+    id_candidato: c?.id || null,
+    id_usuario_candidato: c?.id_usuario || null,
+    id_usuario_empresa: emp?.id_usuario || State.currentUser?.id || null,
     fecha_propuesta: fecha, 
     estado:'Propuesta', 
     empresa: empNom, 
@@ -11133,8 +11027,8 @@ function renderSocioReferidos() {
 }
 
 function renderSocioComisiones() {
-  const socio = DB.getSocioByUsuario(State.currentUser.id) || DB.getSocios()[0];
-  const coms  = DB.getComisionesBySocio(socio.id);
+  const socio = DB.getSocioByUsuario(State.currentUser.id) || { id: null, comisiones_acumuladas: 0, comisiones_cobradas: 0, comisiones_pendientes: 0 };
+  const coms  = socio.id ? DB.getComisionesBySocio(socio.id) : [];
   return `
     <div class="page-header">
       <div><h1 class="page-title">Mis Comisiones</h1><p class="page-subtitle">Transparencia total en tus ganancias por candidatos colocados</p></div>

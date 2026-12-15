@@ -78,36 +78,6 @@ const OFFICIAL_USERS = [
     id: 'u-jose-wiechens', nombre: 'Jose Wiechens', roles: ['Super Asesor', 'Asesor', 'Profesor'],
     correo: 'jose.wiechens@jnpalabras.com',
     avatar: 'JW', activo: true, fecha_creacion: '2026-09-29'
-  },
-  {
-    id: 'a0000000-0000-0000-0000-000000000007', nombre: 'Mariana Vega (Super Asesora)', roles: ['Super Asesor'],
-    correo: 'superasesor@jnpalabras.com',
-    avatar: 'MV', activo: true, fecha_creacion: '2024-02-01'
-  },
-  {
-    id: 'a0000000-0000-0000-0000-000000000002', nombre: 'Carlos Martínez', roles: ['Asesor'],
-    correo: 'asesor@jnpalabras.com',
-    avatar: 'CM', activo: true, fecha_creacion: '2024-02-10'
-  },
-  {
-    id: 'a0000000-0000-0000-0000-000000000003', nombre: 'Dra. Elena Weber', roles: ['Profesor'],
-    correo: 'profesor@jnpalabras.com',
-    avatar: 'EW', activo: true, fecha_creacion: '2024-02-20'
-  },
-  {
-    id: 'a0000000-0000-0000-0000-000000000004', nombre: 'Dr. Javier Torres', roles: ['Candidato'],
-    correo: 'candidato@jnpalabras.com',
-    avatar: 'JT', activo: true, fecha_creacion: '2024-03-05'
-  },
-  {
-    id: 'a0000000-0000-0000-0000-000000000005', nombre: 'Klinikum Stuttgart', roles: ['Empresa'],
-    correo: 'empresa@jnpalabras.com',
-    avatar: 'KS', activo: true, fecha_creacion: '2024-01-20'
-  },
-  {
-    id: 'a0000000-0000-0000-0000-000000000006', nombre: 'Laura Rodríguez (MediLink)', roles: ['Socio'],
-    correo: 'socio@jnpalabras.com',
-    avatar: 'LR', activo: true, fecha_creacion: '2024-03-01'
   }
 ];
 
@@ -898,12 +868,11 @@ const DB = {
         cand.documentos_subidos = db.documentos.filter(d => d.id_candidato === data.id_candidato).length;
       }
     }
-    this.addNotificacion({
-      id_usuario_dest: 'u-asesor-001',
+    this.notificarAsesores({
       tipo: 'Nuevo_Candidato',
       titulo: 'Nuevo documento subido',
       mensaje: `Un candidato ha subido un nuevo documento: ${data.nombre}.`
-    }, db);
+    }, data.id_candidato || null, db);
     this.save(db);
     return nuevo;
   },
@@ -1113,142 +1082,7 @@ const DB = {
   // ── EMPRESAS Y HOSPITALES (B2B) ───────────────────────────────
   getEmpresas() {
     const db = this.get();
-    if (!db.empresas || !Array.isArray(db.empresas) || db.empresas.length === 0) {
-      db.empresas = [
-        {
-          id: 'c0000000-0000-0000-0000-000000000001',
-          id_usuario: 'a0000000-0000-0000-0000-000000000005',
-          nombre_clinica: 'Klinikum Stuttgart',
-          tipo_centro: 'Hospital Universitario',
-          region_alemania: 'Baden-Württemberg',
-          ciudad: 'Stuttgart',
-          contacto_nombre: 'Dr. Hans Müller',
-          contacto_cargo: 'Leitung Personalrecruiting',
-          correo_contacto: 'rrhh@klinikum-stuttgart.de',
-          telefono: '+49 711 2780',
-          numero_camas: 2200,
-          etapa_b2b: '1er Contacto / Llamada',
-          especialidades_requeridas: ['Enfermería UCI', 'Quirófano / OP', 'Medicina Interna'],
-          plazas_solicitadas: 15,
-          nivel_aleman_solicitado: 'B2 Pflege',
-          origen_lead: 'Prospección B2B',
-          urgencia: 'Inmediata (< 1 mes)',
-          alojamiento: 'Dispone de residencia para personal (Personalwohnheim)',
-          asesor_asignado: 'Carlos Martínez',
-          notas: 'Hospital de máxima categoría con alta demanda de enfermeros de UCI. Buscan candidatos con experiencia previa de al menos 1 año.',
-          historial_crm: [
-            {
-              id: 'crm-1',
-              fecha: '2026-10-10T14:30:00Z',
-              asesor: 'Carlos Martínez',
-              tipo: 'Llamada Telefónica',
-              resultado: 'Reunión de Diagnóstico Agendada',
-              notas: 'Hablé con el Dr. Müller. Muy interesados en enfermeros intensivistas con B2. Aceptan candidatos en proceso de homologación.',
-              proxima_cita: '2026-10-18T10:00:00'
-            }
-          ],
-          activo: true,
-          fecha_creacion: '2026-09-17T22:31:59.475Z',
-          fecha_ultimo_contacto: '2026-10-10T14:30:00Z'
-        },
-        {
-          id: 'c0000000-0000-0000-0000-000000000002',
-          nombre_clinica: 'Universitätsklinikum Heidelberg',
-          tipo_centro: 'Hospital Universitario',
-          region_alemania: 'Baden-Württemberg',
-          ciudad: 'Heidelberg',
-          contacto_nombre: 'Frau Sabine Becker',
-          contacto_cargo: 'Pflegedirektorin',
-          correo_contacto: 'pflege.recruiting@med.uni-heidelberg.de',
-          telefono: '+49 6221 560',
-          numero_camas: 2000,
-          etapa_b2b: 'Propuesta / Convenio',
-          especialidades_requeridas: ['Enfermería Pediátrica', 'Oncología', 'Anestesia'],
-          plazas_solicitadas: 25,
-          nivel_aleman_solicitado: 'B2',
-          origen_lead: 'Formulario Web Hospitales',
-          urgencia: 'Corto plazo (1-3 meses)',
-          alojamiento: 'Ayuda financiera para alquiler durante primeros 6 meses',
-          asesor_asignado: 'Mariana Vega',
-          notas: 'Convenio marco en revisión legal. Excelente centro colaborador cercano a la sede de JN Palabras.',
-          historial_crm: [
-            {
-              id: 'crm-2',
-              fecha: '2026-10-12T11:00:00Z',
-              asesor: 'Mariana Vega',
-              tipo: 'Videollamada Teams',
-              resultado: 'Propuesta Enviada',
-              notas: 'Presentamos el dossier de JN Palabras. Enviamos borrador de convenio marco de reclutamiento ético.',
-              proxima_cita: '2026-10-20T11:30:00'
-            }
-          ],
-          activo: true,
-          fecha_creacion: '2026-09-20T10:00:00.000Z',
-          fecha_ultimo_contacto: '2026-10-12T11:00:00Z'
-        },
-        {
-          id: 'c0000000-0000-0000-0000-000000000003',
-          nombre_clinica: 'Charité – Universitätsmedizin Berlin',
-          tipo_centro: 'Hospital Universitario',
-          region_alemania: 'Berlin',
-          ciudad: 'Berlin',
-          contacto_nombre: 'Herr Markus Wagner',
-          contacto_cargo: 'Personalabteilung Pflege',
-          correo_contacto: 'karriere@charite.de',
-          telefono: '+49 30 45050',
-          numero_camas: 3100,
-          etapa_b2b: 'Lead B2B Nuevo',
-          especialidades_requeridas: ['Quirófano / OP', 'Urgencias / Notaufnahme'],
-          plazas_solicitadas: 30,
-          nivel_aleman_solicitado: 'B2',
-          origen_lead: 'Formulario Web Hospitales',
-          urgencia: 'Corto plazo (1-3 meses)',
-          alojamiento: 'Residencia temporal para recién llegados',
-          asesor_asignado: 'Jonathan Urbano',
-          notas: 'Solicitud recibida a través del portal de empresas para incorporar enfermeros quirúrgicos.',
-          historial_crm: [],
-          activo: true,
-          fecha_creacion: '2026-10-14T09:15:00.000Z',
-          fecha_ultimo_contacto: '2026-10-14T09:15:00Z'
-        },
-        {
-          id: 'c0000000-0000-0000-0000-000000000004',
-          nombre_clinica: 'Seniorenresidenz am Park München',
-          tipo_centro: 'Seniorenresidenz / Geriatría',
-          region_alemania: 'Bayern',
-          ciudad: 'München',
-          contacto_nombre: 'Frau Gerda Richter',
-          contacto_cargo: 'Einrichtungsleitung',
-          correo_contacto: 'leitung@senioren-muenchen.de',
-          telefono: '+49 89 32190',
-          numero_camas: 180,
-          etapa_b2b: 'Contrato Firmado',
-          especialidades_requeridas: ['Geriatría / Altenpflege', 'Fisioterapia'],
-          plazas_solicitadas: 8,
-          nivel_aleman_solicitado: 'B2',
-          origen_lead: 'Prospección B2B',
-          urgencia: 'Inmediata (< 1 mes)',
-          alojamiento: 'Habitaciones amuebladas en la propia residencia',
-          asesor_asignado: 'Carlos Martínez',
-          notas: 'Contrato de colaboración firmado. Plazas garantizadas con turnos organizados y clima laboral muy positivo.',
-          historial_crm: [
-            {
-              id: 'crm-3',
-              fecha: '2026-10-05T16:00:00Z',
-              asesor: 'Carlos Martínez',
-              tipo: 'Firma Presencial / Digital',
-              resultado: 'Contrato Firmado Exitosamente',
-              notas: 'Convenio activo por 2 años. Recibimos solicitud prioritaria de 8 enfermeros geriátricos.',
-              proxima_cita: null
-            }
-          ],
-          activo: true,
-          fecha_creacion: '2026-09-10T12:00:00.000Z',
-          fecha_ultimo_contacto: '2026-10-05T16:00:00Z'
-        }
-      ];
-      this.save(db);
-    }
+    if (!Array.isArray(db.empresas)) db.empresas = [];
     return db.empresas;
   },
 
@@ -1309,7 +1143,7 @@ const DB = {
       origen_lead: data.origen_lead || 'Formulario Web Hospitales',
       urgencia: data.urgencia || 'Corto plazo (1-3 meses)',
       alojamiento: data.alojamiento || 'En evaluación',
-      asesor_asignado: data.asesor_asignado || 'Carlos Martínez',
+      asesor_asignado: data.asesor_asignado || '',
       notas: data.notas || '',
       historial_crm: Array.isArray(data.historial_crm) ? data.historial_crm : [],
       activo: true,
@@ -1322,12 +1156,11 @@ const DB = {
     db.kpis.empresas_clientes = (db.kpis.empresas_clientes || 0) + 1;
 
     // Notificación automática al equipo
-    this.addNotificacion({
-      id_usuario_dest: 'u-asesor-001',
+    this.notificarAsesores({
       tipo: 'Nuevo_Lead_B2B',
       titulo: 'Nuevo Lead Hospital B2B',
       mensaje: `Nueva solicitud institucional recibida de ${nueva.nombre_clinica} (${nueva.ciudad}) por ${nueva.plazas_solicitadas} plazas.`
-    }, db);
+    }, null, db);
 
     this.save(db);
     return nueva;
@@ -1415,7 +1248,7 @@ const DB = {
         origen_lead: 'Importación Excel',
         urgencia: raw.urgencia || raw['Urgencia'] || 'Corto plazo (1-3 meses)',
         alojamiento: raw.alojamiento || raw['Alojamiento'] || 'Por definir',
-        asesor_asignado: raw.asesor_asignado || raw['Asesor Asignado'] || 'Carlos Martínez',
+        asesor_asignado: raw.asesor_asignado || raw['Asesor Asignado'] || '',
         notas: raw.notas || raw['Notas'] || raw['Comentarios'] || '',
         historial_crm: [],
         activo: true,
@@ -1429,12 +1262,11 @@ const DB = {
     if (!db.kpis) db.kpis = {};
     db.kpis.empresas_clientes = (db.kpis.empresas_clientes || 0) + count;
 
-    this.addNotificacion({
-      id_usuario_dest: 'u-asesor-001',
+    this.notificarAsesores({
       tipo: 'Importacion_B2B',
       titulo: 'Base de Datos B2B Importada',
       mensaje: `Se han importado exitosamente ${count} empresas / clínicas a la base de datos.`
-    }, db);
+    }, null, db);
 
     this.save(db);
     return count;
@@ -1472,12 +1304,11 @@ const DB = {
     if (!db.kpis) db.kpis = {};
     db.kpis.total_candidatos = (db.kpis.total_candidatos || 0) + count;
 
-    this.addNotificacion({
-      id_usuario_dest: 'u-asesor-001',
+    this.notificarAsesores({
       tipo: 'Importacion_Candidatos',
       titulo: 'Candidatos Importados',
       mensaje: `Se han importado ${count} nuevos candidatos desde Excel a la base de datos.`
-    }, db);
+    }, null, db);
 
     this.save(db);
     return count;
@@ -1494,11 +1325,26 @@ const DB = {
     return this.getNotificaciones(id_usuario).filter(n => !n.leida).length;
   },
 
+  // Destinatarios reales de avisos internos: el asesor del candidato o, si no tiene, los Super Asesores.
+  idsAsesores(id_candidato = null, db = null) {
+    const d = db || this.get();
+    const cand = id_candidato ? (d.candidatos || []).find(c => c.id === id_candidato) : null;
+    if (cand && cand.id_asesor) return [cand.id_asesor];
+    return (d.usuarios || []).filter(u => (u.roles || []).includes('Super Asesor')).map(u => u.id);
+  },
+
+  notificarAsesores(data, id_candidato = null, db = null) {
+    const d = db || this.get();
+    this.idsAsesores(id_candidato, d).forEach(id => this.addNotificacion({ ...data, id_usuario_dest: id }, d));
+    if (!db) this.save(d);
+  },
+
   addNotificacion(data, db = null) {
     const d = db || this.get();
+    if (!Array.isArray(d.notificaciones)) d.notificaciones = [];
     const nueva = {
       ...data,
-      id: 'notif-' + Date.now(),
+      id: 'notif-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       leida: false,
       fecha: new Date().toISOString()
     };
@@ -1515,51 +1361,20 @@ const DB = {
   // ── GRUPOS Y CLASES ───────────────────────────────────────────
   getGrupos() {
     const list = this.get().grupos;
-    if (Array.isArray(list) && list.length > 0) return list;
-    return [
-      {
-        id: 'g-001',
-        nombre: 'Alemán Médico B2/C1 (FSP Intensive)',
-        nivel: 'C1',
-        horario: 'Lun, Mié, Vie · 18:00 - 20:00 CET',
-        modalidad: 'Online en Vivo',
-        enlace: 'https://meet.google.com/jnp-deutsch-c1',
-        id_profesor: 'a0000000-0000-0000-0000-000000000003'
-      },
-      {
-        id: 'g-002',
-        nombre: 'Alemán Hospitalario A2/B1',
-        nivel: 'B1',
-        horario: 'Mar, Jue · 19:00 - 21:00 CET',
-        modalidad: 'Online Híbrido',
-        enlace: 'https://meet.google.com/jnp-aleman-b1',
-        id_profesor: 'a0000000-0000-0000-0000-000000000003'
-      }
-    ];
+    return Array.isArray(list) ? list : [];
   },
 
   getGruposByProfesor(id_prof) {
     const all = this.getGrupos();
     const profGrupos = all.filter(g => g.id_profesor === id_prof);
-    return profGrupos.length > 0 ? profGrupos : all;
+    return profGrupos;
   },
 
   getInscripcionesByGrupo(id_grupo) {
     const db = this.get();
     let inscriptos = (db.inscripciones || []).filter(i => i.id_grupo === id_grupo);
-    if (!inscriptos || inscriptos.length === 0) {
-      const cands = this.getCandidatos();
-      inscriptos = cands.slice(0, 3).map((c, idx) => ({
-        id: `ins-${id_grupo}-${c.id}`,
-        id_grupo,
-        id_candidato: c.id,
-        nota_ultima: idx === 0 ? 8.8 : idx === 1 ? 5.2 : 7.5,
-        asistencia: idx === 0 ? 95 : idx === 1 ? 62 : 88,
-        en_riesgo: idx === 1
-      }));
-    }
     return inscriptos.map(i => {
-      const cand = this.getCandidatoById(i.id_candidato) || { nombre: 'Dr. Javier Torres', pais: 'Colombia' };
+      const cand = this.getCandidatoById(i.id_candidato) || { nombre: 'Candidato', pais: '' };
       return { ...i, candidato: cand };
     });
   },
@@ -1572,12 +1387,11 @@ const DB = {
     else db.inscripciones.push({ id, ...data });
     this.save(db);
     if (data.en_riesgo !== undefined) {
-      this.addNotificacion({
-        id_usuario_dest: 'u-asesor-001',
+      this.notificarAsesores({
         tipo: 'Alerta_Rendimiento',
         titulo: 'Alerta de rendimiento',
         mensaje: `Un alumno ha sido marcado en riesgo por el profesor.`
-      });
+      }, data.id_candidato || (db.inscripciones || []).find(i => i.id === id)?.id_candidato || null);
     }
   },
 
@@ -1660,8 +1474,8 @@ const DB = {
     const db = this.get();
     const nueva = { ...data, id: 'ent-' + Date.now() };
     db.entrevistas.push(nueva);
-    this.addNotificacion({ id_usuario_dest: 'u-cand-001', tipo: 'Entrevista_Agendada', titulo: 'Entrevista agendada', mensaje: `Tienes una entrevista agendada con ${data.empresa} para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
-    this.addNotificacion({ id_usuario_dest: 'u-emp-001', tipo: 'Entrevista_Agendada', titulo: 'Entrevista confirmada', mensaje: `Entrevista con candidato confirmada para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
+    if (data.id_usuario_candidato) this.addNotificacion({ id_usuario_dest: data.id_usuario_candidato, tipo: 'Entrevista_Agendada', titulo: 'Entrevista agendada', mensaje: `Tienes una entrevista agendada con ${data.empresa} para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
+    if (data.id_usuario_empresa) this.addNotificacion({ id_usuario_dest: data.id_usuario_empresa, tipo: 'Entrevista_Agendada', titulo: 'Entrevista confirmada', mensaje: `Entrevista con candidato confirmada para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
     this.save(db);
     return nueva;
   },

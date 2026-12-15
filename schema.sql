@@ -336,44 +336,13 @@ CREATE TABLE auditoria_gdpr (
 );
 
 -- -------------------------------------------------------
--- DATOS SEMILLA (SEED DATA) - Para el MVP Demo
+-- DATOS SEMILLA (SEED DATA)
 -- -------------------------------------------------------
 
--- Usuarios Oficiales del Sistema
+-- Usuario administrador inicial (sin datos de demostración).
+-- IMPORTANTE: cambiar esta contraseña tras el primer inicio de sesión.
 INSERT INTO usuarios (id, nombre, correo, contrasena_hash, roles) VALUES
-    ('a0000000-0000-0000-0000-000000000001', 'Admin JN Palabras', 'admin@jnpalabras.com', 'JNPalabrasAdmin2026!', '["Admin"]'::jsonb),
-    ('a0000000-0000-0000-0000-000000000007', 'Mariana Vega (Super Asesora)', 'superasesor@jnpalabras.com', 'JNPalabrasSuper2026!', '["Super Asesor"]'::jsonb),
-    ('a0000000-0000-0000-0000-000000000002', 'Carlos Martínez (Asesor)', 'asesor@jnpalabras.com', 'JNPalabrasAsesor2026!', '["Asesor"]'::jsonb),
-    ('a0000000-0000-0000-0000-000000000003', 'Dra. Elena Weber (Profesor)', 'profesor@jnpalabras.com', 'JNPalabrasProfesor2026!', '["Profesor"]'::jsonb),
-    ('a0000000-0000-0000-0000-000000000004', 'Dr. Javier Torres (Candidato)', 'candidato@jnpalabras.com', 'JNPalabrasCandidato2026!', '["Candidato"]'::jsonb),
-    ('a0000000-0000-0000-0000-000000000005', 'Klinikum Stuttgart', 'empresa@jnpalabras.com', 'JNPalabrasEmpresa2026!', '["Empresa"]'::jsonb),
-    ('a0000000-0000-0000-0000-000000000006', 'MediLink Colombia', 'socio@jnpalabras.com', 'JNPalabrasSocio2026!', '["Socio"]'::jsonb);
-
--- Candidatos de demostración
-INSERT INTO candidatos (id, id_usuario, nombre_completo, pais_origen, especialidad_medica, nivel_aleman_actual, estado_proceso, estado_homologacion, consentimiento_gdpr, fecha_consentimiento) VALUES
-    ('b0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000004', 'Dr. Javier Torres', 'Colombia', 'Medicina_General', 'B2', 'Idioma', 'En_Tramite', TRUE, NOW()),
-    ('b0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000004', 'Dra. María López', 'México', 'Cardiologia', 'B1', 'Homologacion', 'Pendiente', TRUE, NOW()),
-    ('b0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004', 'Enfermera Rosa Kim', 'Filipinas', 'Enfermeria_UCI', 'A2', 'Idioma', 'En_Tramite', TRUE, NOW()),
-    ('b0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000004', 'Dr. Ahmed Hassan', 'Siria', 'Pediatria', 'B2', 'Postulacion', 'Reconocimiento_Parcial', TRUE, NOW()),
-    ('b0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000004', 'Dra. Ana Souza', 'Brasil', 'Anestesiologia', 'C1', 'Entrevista_Agendada', 'Aprobado', TRUE, NOW());
-
--- Empresa de demostración
-INSERT INTO empresas (id, id_usuario, nombre_clinica, tipo_centro, region_alemania, ciudad, contacto_nombre, correo_contacto, telefono) VALUES
-    ('c0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000005', 'Klinikum Stuttgart', 'Hospital_Universitario', 'Baden-Württemberg', 'Stuttgart', 'Dr. Hans Müller', 'rrhh@klinikum-stuttgart.de', '+49711000001');
-
--- Vacantes de demostración
-INSERT INTO vacantes (id_empresa, titulo_puesto, especialidad_requerida, nivel_aleman_minimo, sueldo_min, sueldo_max, estado, requiere_fsp) VALUES
-    ('c0000000-0000-0000-0000-000000000001', 'Médico de Urgencias', 'Medicina_General', 'B2', 4500, 5800, 'Abierta', TRUE),
-    ('c0000000-0000-0000-0000-000000000001', 'Cardiólogo Consultor', 'Cardiologia', 'C1', 6000, 8500, 'Abierta', TRUE),
-    ('c0000000-0000-0000-0000-000000000001', 'Enfermero/a UCI', 'Enfermeria_UCI', 'B2', 3200, 4000, 'Abierta', FALSE);
-
--- Grupo de clase de demostración
-INSERT INTO grupos_clase (id_profesor, nombre_grupo, nivel_idioma, horario_desc, enlace_reunion, max_alumnos, fecha_inicio) VALUES
-    ('a0000000-0000-0000-0000-000000000003', 'Grupo B2 Medicina - Julio 2025', 'B2', 'Lun/Mié 18:00-20:00 CET', 'https://meet.google.com/jnp-b2-medicina', 10, '2025-07-01');
-
--- Socio de demostración
-INSERT INTO socios (id_usuario, nombre_agencia, pais_operacion, contacto_nombre, porcentaje_comision, candidatos_referidos_count, comisiones_acumuladas) VALUES
-    ('a0000000-0000-0000-0000-000000000006', 'MediLink Colombia', 'Colombia', 'Laura Rodríguez', 12.50, 3, 7500.00);
+    ('a0000000-0000-0000-0000-000000000001', 'Admin JN Palabras', 'admin@jnpalabras.com', crypt('CambiarEstaContrasena!', gen_salt('bf')), '["Admin"]'::jsonb);
 
 -- -------------------------------------------------------
 -- VISTAS ÚTILES (Con security_invoker = true para cumplimiento Supabase Linter)

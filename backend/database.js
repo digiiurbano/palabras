@@ -12,13 +12,7 @@ const dbFilePath = path.join(__dirname, 'db', 'data.json');
 
 const IS_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_USER_MAP = {
-  'u-admin-001': 'a0000000-0000-0000-0000-000000000001',
-  'u-super-001': 'a0000000-0000-0000-0000-000000000007',
-  'u-asesor-001': 'a0000000-0000-0000-0000-000000000002',
-  'u-prof-001': 'a0000000-0000-0000-0000-000000000003',
-  'u-cand-001': 'a0000000-0000-0000-0000-000000000004',
-  'u-emp-001': 'a0000000-0000-0000-0000-000000000005',
-  'u-socio-001': 'a0000000-0000-0000-0000-000000000006'
+  'u-admin-001': 'a0000000-0000-0000-0000-000000000001'
 };
 
 function resolveUserId(id) {
@@ -58,60 +52,6 @@ const INITIAL_DATA = {
       "avatar": "JW",
       "activo": true,
       "fecha_creacion": "2026-09-29"
-    },
-    {
-      "id": "u-super-001",
-      "nombre": "Mariana Vega (Super Asesora)",
-      "roles": ["Super Asesor"],
-      "correo": "superasesor@jnpalabras.com",
-      "avatar": "MV",
-      "activo": true,
-      "fecha_creacion": "2024-02-01"
-    },
-    {
-      "id": "u-asesor-001",
-      "nombre": "Carlos Martínez",
-      "roles": ["Asesor"],
-      "correo": "asesor@jnpalabras.com",
-      "avatar": "CM",
-      "activo": true,
-      "fecha_creacion": "2024-02-10"
-    },
-    {
-      "id": "u-prof-001",
-      "nombre": "Dra. Elena Weber",
-      "roles": ["Profesor"],
-      "correo": "profesor@jnpalabras.com",
-      "avatar": "EW",
-      "activo": true,
-      "fecha_creacion": "2024-02-20"
-    },
-    {
-      "id": "u-cand-001",
-      "nombre": "Dr. Javier Torres",
-      "roles": ["Candidato"],
-      "correo": "candidato@jnpalabras.com",
-      "avatar": "JT",
-      "activo": true,
-      "fecha_creacion": "2024-03-05"
-    },
-    {
-      "id": "u-emp-001",
-      "nombre": "Klinikum Stuttgart",
-      "roles": ["Empresa"],
-      "correo": "empresa@jnpalabras.com",
-      "avatar": "KS",
-      "activo": true,
-      "fecha_creacion": "2024-01-20"
-    },
-    {
-      "id": "u-socio-001",
-      "nombre": "Laura Rodríguez (MediLink)",
-      "roles": ["Socio"],
-      "correo": "socio@jnpalabras.com",
-      "avatar": "LR",
-      "activo": true,
-      "fecha_creacion": "2024-03-01"
     }
   ],
   "candidatos": [],
@@ -895,14 +835,8 @@ const DB = {
         
         // Actualizar KPIs si es posible (en PostgreSQL sería una consulta aparte o se calcula)
         
-        // Notificación al Super Asesor y/o Asesor asignado
-        this.addNotificacion({
-          id_usuario_dest: 'u-super-001',
-          tipo: 'Nuevo_Candidato',
-          titulo: '📥 Nuevo Lead Recibido',
-          mensaje: `${data.nombre} (${data.pais || 'Origen'}, ${data.especialidad || 'General'}) ha ingresado como nuevo lead para ser designado.`
-        });
-        if (data.id_asesor && data.id_asesor !== 'u-super-001') {
+        // Notificación al asesor asignado
+        if (data.id_asesor) {
           this.addNotificacion({
             id_usuario_dest: data.id_asesor,
             tipo: 'Nuevo_Candidato',
@@ -926,14 +860,8 @@ const DB = {
     db.candidatos.push(nuevo);
     db.kpis.totalCandidatos = (db.kpis.totalCandidatos || 0) + 1;
     this.save(db);
-    // Notificación al Super Asesor y/o Asesor asignado
-    this.addNotificacion({
-      id_usuario_dest: 'u-super-001',
-      tipo: 'Nuevo_Candidato',
-      titulo: '📥 Nuevo Lead Recibido',
-      mensaje: `${data.nombre} (${data.pais || 'Origen'}, ${data.especialidad || 'General'}) ha ingresado como nuevo lead para ser designado.`
-    });
-    if (data.id_asesor && data.id_asesor !== 'u-super-001') {
+    // Notificación al asesor asignado
+    if (data.id_asesor) {
       this.addNotificacion({
         id_usuario_dest: data.id_asesor,
         tipo: 'Nuevo_Candidato',
@@ -994,12 +922,11 @@ const DB = {
     const nuevo = { ...data, id: 'd-' + Date.now(), fecha: new Date().toISOString().split('T')[0], estado: 'Pendiente', comentario: '' };
     db.documentos.push(nuevo);
     // Notificación al asesor
-    this.addNotificacion({
-      id_usuario_dest: 'u-asesor-001',
+    this.notificarAsesores({
       tipo: 'Nuevo_Candidato',
       titulo: 'Nuevo documento subido',
       mensaje: `Un candidato ha subido un nuevo documento: ${data.nombre}.`
-    }, db);
+    }, data.id_candidato || null, db);
     this.save(db);
     return nuevo;
   },
@@ -1137,11 +1064,23 @@ const DB = {
     return this.getNotificaciones(id_usuario).filter(n => !n.leida).length;
   },
 
+  // Avisos internos: al asesor del candidato o, si no tiene, a los Super Asesores.
+  notificarAsesores(data, id_candidato = null, db = null) {
+    const d = db || this.get();
+    const cand = id_candidato ? (d.candidatos || []).find(c => c.id === id_candidato) : null;
+    const ids = cand && cand.id_asesor
+      ? [cand.id_asesor]
+      : (d.usuarios || []).filter(u => (u.roles || []).includes('Super Asesor')).map(u => u.id);
+    ids.forEach(id => this.addNotificacion({ ...data, id_usuario_dest: id }, d));
+    if (!db) this.save(d);
+  },
+
   addNotificacion(data, db = null) {
     const d = db || this.get();
+    if (!Array.isArray(d.notificaciones)) d.notificaciones = [];
     const nueva = {
       ...data,
-      id: 'notif-' + Date.now(),
+      id: 'notif-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       leida: false,
       fecha: new Date().toISOString()
     };
@@ -1176,12 +1115,11 @@ const DB = {
     if (idx !== -1) db.inscripciones[idx] = { ...db.inscripciones[idx], ...data };
     this.save(db);
     if (data.en_riesgo !== undefined) {
-      this.addNotificacion({
-        id_usuario_dest: 'u-asesor-001',
+      this.notificarAsesores({
         tipo: 'Alerta_Rendimiento',
         titulo: 'Alerta de rendimiento',
         mensaje: `Un alumno ha sido marcado en riesgo por el profesor.`
-      });
+      }, (db.inscripciones[idx] || {}).id_candidato || null);
     }
   },
 
@@ -1246,8 +1184,8 @@ const DB = {
     const nueva = { ...data, id: 'ent-' + Date.now() };
     db.entrevistas.push(nueva);
     // Notificaciones cruzadas
-    this.addNotificacion({ id_usuario_dest: 'u-cand-001', tipo: 'Entrevista_Agendada', titulo: 'Entrevista agendada', mensaje: `Tienes una entrevista agendada con ${data.empresa} para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
-    this.addNotificacion({ id_usuario_dest: 'u-emp-001', tipo: 'Entrevista_Agendada', titulo: 'Entrevista confirmada', mensaje: `Entrevista con candidato confirmada para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
+    if (data.id_usuario_candidato) this.addNotificacion({ id_usuario_dest: data.id_usuario_candidato, tipo: 'Entrevista_Agendada', titulo: 'Entrevista agendada', mensaje: `Tienes una entrevista agendada con ${data.empresa} para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
+    if (data.id_usuario_empresa) this.addNotificacion({ id_usuario_dest: data.id_usuario_empresa, tipo: 'Entrevista_Agendada', titulo: 'Entrevista confirmada', mensaje: `Entrevista con candidato confirmada para el ${new Date(data.fecha_propuesta).toLocaleDateString('es-ES')}.` }, db);
     this.save(db);
     return nueva;
   },

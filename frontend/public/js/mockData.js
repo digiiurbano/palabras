@@ -578,33 +578,6 @@ const INITIAL_DATA = {
       "avatar": "JW",
       "activo": true,
       "fecha_creacion": "2026-09-29"
-    },
-    {
-      "id": "u-super-001",
-      "nombre": "Mariana Vega (Super Asesora)",
-      "roles": ["Super Asesor"],
-      "correo": "superasesor@jnpalabras.com",
-      "avatar": "MV",
-      "activo": true,
-      "fecha_creacion": "2024-02-01"
-    },
-    {
-      "id": "u-asesor-001",
-      "nombre": "Carlos Martínez",
-      "roles": ["Asesor"],
-      "correo": "asesor@jnpalabras.com",
-      "avatar": "CM",
-      "activo": true,
-      "fecha_creacion": "2024-02-10"
-    },
-    {
-      "id": "u-prof-001",
-      "nombre": "Dra. Elena Weber",
-      "roles": ["Profesor"],
-      "correo": "profesor@jnpalabras.com",
-      "avatar": "EW",
-      "activo": true,
-      "fecha_creacion": "2024-02-20"
     }
   ],
   "candidatos": [],
