@@ -1594,7 +1594,10 @@ function renderAdminCandidatos() {
           <span class="search-bar-icon">🔍</span>
           <input class="form-input" placeholder="Buscar candidato..." oninput="filterTable(this,'cand-table-body')">
         </div>
-        <span class="badge badge-gold">${candidatos.length} candidatos</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="badge badge-gold">${candidatos.length} candidatos</span>
+          <button class="btn btn-primary btn-sm" onclick="abrirNuevoCandidato()">➕ Agregar candidato</button>
+        </div>
       </div>
       <div class="data-table-wrapper">
         <table class="data-table">
@@ -3981,7 +3984,7 @@ function renderAsesorKanban() {
         <button class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.2);" onclick="toggleKanbanView()">
           <span style="margin-right:5px; display:inline-flex; align-items:center;">${getIcon('layout', { size: 14 })}</span> Vista ${viewMode === 'kanban' ? 'Lista' : 'Kanban'}
         </button>
-        <button class="btn" style="background:var(--gold-500);color:var(--wine-900);font-weight:700;" onclick="openModal('modal-nuevo-candidato')">
+        <button class="btn" style="background:var(--gold-500);color:var(--wine-900);font-weight:700;" onclick="abrirNuevoCandidato()">
           <span style="margin-right:5px; display:inline-flex; align-items:center;">${getIcon('userPlus', { size: 14, color: 'var(--wine-900)' })}</span> Agregar Candidato
         </button>
         <button class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.2);" onclick="exportKanbanCSV()">
@@ -7801,7 +7804,7 @@ function renderSuperLeads() {
           <button class="btn" style="background:#38bdf8; color:#0f172a; font-weight:700; border:none; box-shadow:0 4px 14px rgba(56,189,248,0.4);" onclick="ejecutarAutoDesignacion()">
             ⚡ Reparto Equitativo (${pendientes.length})
           </button>
-          <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.25);" onclick="openModal('modal-nuevo-candidato')">
+          <button class="btn btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.25);" onclick="abrirNuevoCandidato()">
             ➕ Crear Lead Manual
           </button>
         </div>
@@ -11480,6 +11483,88 @@ async function guardarCobroAliado() {
   else showToast('Error', r.json?.error || 'No se pudieron guardar.', 'error');
 }
 
+// ── Alta manual de candidatos por el equipo (Admin, Super Asesor, Asesor) ──
+// Entra en la Bandeja de Leads como "Pendiente" y se aprueba allí, como cualquier solicitud.
+function abrirNuevoCandidato() {
+  const asesores = DB.getAsesores ? DB.getAsesores() : [];
+  const yoAsesor = State.activeRole === 'Asesor' && State.currentUser ? State.currentUser.id : '';
+  const html = `
+    <div class="modal-overlay visible open" id="modal-alta-candidato" role="dialog" aria-modal="true" style="z-index:9999;" onclick="if(event.target===this) this.remove()">
+      <div class="modal modal-card" style="max-width:680px;width:95%;max-height:90vh;overflow:auto;border-radius:20px;padding:28px;background:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <h3 style="margin:0;">➕ Agregar candidato</h3>
+          <button onclick="$('modal-alta-candidato').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#94a3b8;">✕</button>
+        </div>
+        <p style="font-size:.85rem;color:var(--slate-500);margin:0 0 16px;">Entrará en la Bandeja de Leads como solicitud pendiente. Al aprobarla allí se crea su cuenta y recibe el acceso por correo.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div class="form-group"><label class="form-label">Nombre completo *</label><input class="form-input" id="ac-nombre" placeholder="Nombre y apellidos"></div>
+          <div class="form-group"><label class="form-label">Correo electrónico *</label><input class="form-input" type="email" id="ac-correo" placeholder="candidato@email.com"></div>
+          <div class="form-group"><label class="form-label">Teléfono / WhatsApp</label><input class="form-input" id="ac-telefono" placeholder="+57 300 000 0000"></div>
+          <div class="form-group"><label class="form-label">País *</label><input class="form-input" id="ac-pais" placeholder="Colombia, México..." oninput="updatePhoneCode(this.value, 'ac-telefono')"></div>
+          <div class="form-group"><label class="form-label">Profesión</label>
+            <select class="form-select" id="ac-especialidad">${PROFESIONES_REFERIDO.map(p => `<option>${p}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Nivel de alemán</label>
+            <select class="form-select" id="ac-aleman">${NIVELES_ALEMAN.map(n => `<option>${n}</option>`).join('')}</select></div>
+          <div class="form-group"><label class="form-label">Edad</label><input class="form-input" type="number" min="18" max="70" id="ac-edad"></div>
+          <div class="form-group"><label class="form-label">Años de experiencia</label><input class="form-input" type="number" min="0" max="50" id="ac-exp"></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Asesor asignado</label>
+            <select class="form-select" id="ac-asesor">
+              <option value="">Sin asignar (lo decide el Super Asesor)</option>
+              ${asesores.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === yoAsesor ? 'selected' : ''}>${escapeHtml(a.nombre)}</option>`).join('')}
+            </select></div>
+          <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Notas internas</label>
+            <textarea class="form-textarea" id="ac-notas" placeholder="Cómo llegó, primera llamada, observaciones..."></textarea></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+          <button class="btn btn-outline" onclick="$('modal-alta-candidato').remove()">Cancelar</button>
+          <button class="btn btn-primary" id="ac-guardar" onclick="guardarAltaCandidato()">💾 Guardar candidato</button>
+        </div>
+      </div>
+    </div>`;
+  $('modal-alta-candidato')?.remove();
+  document.body.insertAdjacentHTML('beforeend', html);
+  $('ac-nombre').focus();
+}
+
+async function guardarAltaCandidato() {
+  const v = id => ($(id)?.value || '').trim();
+  const nombre = v('ac-nombre'), correo = v('ac-correo').toLowerCase(), pais = v('ac-pais');
+  if (!nombre || !correo || !pais) { showToast('Faltan datos', 'Nombre, correo y país son obligatorios.', 'error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { showToast('Correo no válido', 'Revisa el correo electrónico.', 'error'); return; }
+  const existente = DB.getCandidatos().find(c => String(c.correo || '').trim().toLowerCase() === correo);
+  if (existente) { showToast('Ya registrado', `Ya existe un candidato con ese correo: ${escapeHtml(existente.nombre)}.`, 'warning', 6000); return; }
+  const idAsesor = v('ac-asesor');
+  const asesor = idAsesor ? DB.getUsuarios().find(u => u.id === idAsesor) : null;
+  const edad = parseInt(v('ac-edad'), 10);
+  const exp = parseInt(v('ac-exp'), 10);
+  const btn = $('ac-guardar'); btn.disabled = true;
+  const nuevo = await DB.createCandidato({
+    nombre, correo, pais, ciudad: pais,
+    telefono: v('ac-telefono'),
+    especialidad: v('ac-especialidad'),
+    nivel_aleman: v('ac-aleman'),
+    edad: Number.isFinite(edad) ? edad : null,
+    anos_exp: Number.isFinite(exp) ? exp : 0,
+    id_asesor: idAsesor || null,
+    nombre_asesor: asesor ? asesor.nombre : null,
+    notas_internas: v('ac-notas') || `[Alta manual] Registrado por ${State.currentUser?.nombre || 'el equipo'}.`,
+    origen: 'Alta manual',
+    estado_solicitud: 'Pendiente',
+    estado_proceso: 'Lead Nuevo',
+    estado_homologacion: 'Pendiente',
+    foto: getInitials(nombre)
+  });
+  btn.disabled = false;
+  if (!nuevo || !nuevo.id) { showToast('Error', 'No se pudo guardar el candidato.', 'error'); return; }
+  if (idAsesor && State.currentUser && idAsesor !== State.currentUser.id) {
+    DB.addNotificacion({ id_usuario_dest: idAsesor, tipo: 'Nuevo_Candidato', titulo: '🎯 Nuevo Candidato Asignado', mensaje: `${nombre} (${pais}) fue añadido y asignado a tu cartera por ${State.currentUser.nombre}.` });
+  }
+  $('modal-alta-candidato').remove();
+  showToast('Candidato agregado', `${nombre} está en la Bandeja de Leads pendiente de aprobación.`, 'success', 5000);
+  const vista = (window.location.hash || '').replace('#', '');
+  if (vista) navigateTo(vista);
+}
+
 // ── Comisiones (gestión: Admin y Super Asesor) ───────────────────
 let _aliadosEquipo = [];
 async function cargarAliadosEquipo() {
@@ -13178,7 +13263,7 @@ function omitCandidateDocStep(id) {
 const _windowExports = {
   marcarNotifLeidas, showTab, filterBlindCards, openRegistrationModal,
   editUser, saveUser, deleteUser, createUser, filterTable, saveCms,
-  toggleKanbanView, guardarNuevoCandidato, openCandidateDetail,
+  toggleKanbanView, guardarNuevoCandidato, abrirNuevoCandidato, guardarAltaCandidato, openCandidateDetail,
   renderCandidateProfilePage, closeCandidateProfile, exportCandidateProfilePDF,
   openEditCandidateModal, saveCandidateProfileEdit, quickSendMessage,
   quickScheduleInterview, quickUploadDocForCandidate, openUploadDocModal,
