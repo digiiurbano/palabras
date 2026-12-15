@@ -380,6 +380,35 @@ const DB = {
     return true;
   },
 
+  // ── CORREOS DE CUENTA ─────────────────────────────────────────
+  async _postJson(ruta, body) {
+    const res = await fetch(`${API_URL}${ruta}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { }
+    return { ok: res.ok, status: res.status, data };
+  },
+
+  olvideContrasena(correo) {
+    return this._postJson('/api/auth/olvide', { correo });
+  },
+
+  restablecerContrasena(token, contrasena) {
+    return this._postJson('/api/auth/restablecer', { token, contrasena });
+  },
+
+  async enviarAccesoCandidato({ correo, nombre, asesor, nuevo }) {
+    try {
+      const r = await this._postJson('/api/auth/enviar-acceso', { correo, nombre, asesor, nuevo });
+      return r.data && typeof r.data.enviado === 'boolean' ? r.data : { enviado: false, motivo: 'error' };
+    } catch (e) {
+      return { enviado: false, motivo: 'error_red' };
+    }
+  },
+
   // ── SESIÓN ────────────────────────────────────────────────────
   getSession() {
     try {

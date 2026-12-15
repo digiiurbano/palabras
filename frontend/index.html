@@ -102,6 +102,9 @@
           </div>
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;" data-i18n="login_btn">Iniciar Sesión</button>
+        <div style="text-align:center;margin-top:12px;">
+          <button type="button" onclick="showForgotPasswordModal()" style="color:var(--wine-800);font-size:.8125rem;font-weight:600;background:none;border:none;cursor:pointer;text-decoration:underline;">¿Olvidaste tu contraseña?</button>
+        </div>
         <div style="text-align:center;font-size:.8125rem;color:var(--slate-500);margin-top:16px;">
           <span data-i18n="login_new_cand">¿Eres candidato nuevo?</span> 
           <button type="button" onclick="showPublic();setTimeout(()=>scrollToSection('eligibilidad'),300);" style="color:var(--gold-600);font-weight:600;background:none;border:none;cursor:pointer;" data-i18n="login_test_link">Realiza el test de elegibilidad</button>
@@ -1314,11 +1317,11 @@
 <!-- ══════════════════════════════════════════════════════════
      SCRIPTS
      ══════════════════════════════════════════════════════════ -->
-  <script src="/js/i18n.js?v=v41"></script>
-  <script src="/js/db.js?v=v41"></script>
-  <script src="/js/icons.js?v=v41"></script>
-  <script src="/js/mockData.js?v=v41"></script>
-  <script src="/js/main.js?v=v41"></script>
+  <script src="/js/i18n.js?v=v42"></script>
+  <script src="/js/db.js?v=v42"></script>
+  <script src="/js/icons.js?v=v42"></script>
+  <script src="/js/mockData.js?v=v42"></script>
+  <script src="/js/main.js?v=v42"></script>
 
   <!-- OFFCANVAS INTERACTIVO -->
   <div class="offcanvas-overlay" id="application-overlay" onclick="closeApplicationOffcanvas()"></div>

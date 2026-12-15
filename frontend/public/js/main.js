@@ -360,6 +360,97 @@ function quickLogin(target) {
 }
 window.quickLogin = quickLogin;
 
+// ── RECUPERAR / CREAR CONTRASEÑA ─────────────────────────────────
+function _modalSimple(id, titulo, cuerpoHtml) {
+  const existente = $(id);
+  if (existente) existente.remove();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-overlay visible open" id="${id}" role="dialog" aria-modal="true" style="z-index:100000;" onclick="if(event.target===this) closeModal('${id}')">
+      <div class="modal modal-card" style="max-width:440px;width:95%;border-radius:20px;padding:28px;background:#ffffff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h3 style="margin:0;font-family:var(--font-heading);color:var(--wine-900);">${escapeHtml(titulo)}</h3>
+          <button type="button" onclick="closeModal('${id}')" aria-label="Cerrar" style="background:none;border:none;font-size:1.3rem;cursor:pointer;">✕</button>
+        </div>
+        ${cuerpoHtml}
+      </div>
+    </div>`);
+}
+
+function showForgotPasswordModal() {
+  const correo = $('login-email')?.value.trim() || '';
+  _modalSimple('modal-olvide', 'Recuperar contraseña', `
+    <p style="font-size:.875rem;color:var(--slate-600);margin:0 0 14px;">Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.</p>
+    <form onsubmit="enviarOlvideContrasena(event)">
+      <input class="form-input" type="email" id="olvide-correo" placeholder="correo@ejemplo.com" value="${escapeHtml(correo)}" required autocomplete="email" style="margin-bottom:14px;">
+      <button type="submit" class="btn btn-primary" id="olvide-btn" style="width:100%;justify-content:center;">Enviar enlace</button>
+    </form>`);
+  setTimeout(() => $('olvide-correo')?.focus(), 50);
+}
+
+async function enviarOlvideContrasena(e) {
+  e.preventDefault();
+  const correo = $('olvide-correo')?.value.trim();
+  if (!correo) return;
+  const btn = $('olvide-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
+  try {
+    const r = await DB.olvideContrasena(correo);
+    if (r.status === 429) {
+      showToast('Demasiados intentos', 'Espera unos minutos antes de volver a intentarlo.', 'warning');
+      if (btn) { btn.disabled = false; btn.textContent = 'Enviar enlace'; }
+      return;
+    }
+    closeModal('modal-olvide');
+    showToast('Revisa tu correo', 'Si el correo corresponde a una cuenta, recibirás un enlace para crear una contraseña nueva (caduca en 1 hora).', 'success', 8000);
+  } catch (err) {
+    showToast('Error de conexión', 'No se pudo enviar la solicitud. Intenta de nuevo.', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Enviar enlace'; }
+  }
+}
+
+function showSetPasswordModal(token) {
+  _modalSimple('modal-restablecer', 'Crea tu contraseña', `
+    <p style="font-size:.875rem;color:var(--slate-600);margin:0 0 14px;">Elige una contraseña de al menos 8 caracteres.</p>
+    <form onsubmit="guardarNuevaContrasena(event)">
+      <input type="hidden" id="restablecer-token" value="${escapeHtml(token)}">
+      <input class="form-input" type="password" id="restablecer-pass" placeholder="Nueva contraseña" minlength="8" required autocomplete="new-password" style="margin-bottom:10px;">
+      <input class="form-input" type="password" id="restablecer-pass2" placeholder="Repite la contraseña" minlength="8" required autocomplete="new-password" style="margin-bottom:14px;">
+      <button type="submit" class="btn btn-primary" id="restablecer-btn" style="width:100%;justify-content:center;">Guardar contraseña</button>
+    </form>`);
+  setTimeout(() => $('restablecer-pass')?.focus(), 50);
+}
+
+async function guardarNuevaContrasena(e) {
+  e.preventDefault();
+  const token = $('restablecer-token')?.value;
+  const p1 = $('restablecer-pass')?.value || '';
+  const p2 = $('restablecer-pass2')?.value || '';
+  if (p1.length < 8) { showToast('Contraseña muy corta', 'Debe tener al menos 8 caracteres.', 'warning'); return; }
+  if (p1 !== p2) { showToast('No coinciden', 'Las dos contraseñas deben ser iguales.', 'warning'); return; }
+  const btn = $('restablecer-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Guardando...'; }
+  try {
+    const r = await DB.restablecerContrasena(token, p1);
+    if (!r.ok) {
+      showToast('No se pudo guardar', r.data?.error || 'El enlace no es válido o ha caducado.', 'error', 7000);
+      if (btn) { btn.disabled = false; btn.textContent = 'Guardar contraseña'; }
+      return;
+    }
+    closeModal('modal-restablecer');
+    showLogin();
+    if (r.data?.correo && $('login-email')) $('login-email').value = r.data.correo;
+    $('login-pass')?.focus();
+    showToast('Contraseña guardada', 'Ya puedes iniciar sesión con tu nueva contraseña.', 'success', 6000);
+  } catch (err) {
+    showToast('Error de conexión', 'No se pudo guardar la contraseña. Intenta de nuevo.', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Guardar contraseña'; }
+  }
+}
+
+window.showForgotPasswordModal = showForgotPasswordModal;
+window.enviarOlvideContrasena = enviarOlvideContrasena;
+window.guardarNuevaContrasena = guardarNuevaContrasena;
+
 function handleLogout() {
   State.currentUser = null;
   State.activeRole = null;
@@ -5715,7 +5806,7 @@ async function confirmAcceptApplication(id) {
     id_candidato: c.id,
     autor: 'Sistema JN Palabras',
     tipo: 'Envío de Credenciales',
-    contenido: `📧 Acceso al portal de seguimiento enviado al correo ${candCorreo}. Usuario: ${candCorreo}${isNewUser ? ' | Contraseña provisional generada' : ''}. Asesor asignado: ${nombreAsesor}.`
+    contenido: `📧 Cuenta de acceso preparada para ${candCorreo}${isNewUser ? ' (contraseña provisional generada)' : ''}. Asesor asignado: ${nombreAsesor}.`
   });
 
   // Notificar al candidato y al asesor
@@ -5723,8 +5814,14 @@ async function confirmAcceptApplication(id) {
     id_usuario_dest: user ? user.id : c.id,
     tipo: 'General',
     titulo: '🎉 ¡Bienvenido a JN Palabras! Solicitud Aprobada',
-    mensaje: `Tu solicitud fue aprobada. Tus credenciales de acceso fueron enviadas a ${candCorreo}. Tu asesor es ${nombreAsesor}.`
+    mensaje: `Tu solicitud fue aprobada. Tu asesor es ${nombreAsesor}.`
   });
+
+  // Correo real con el acceso (enlace para crear contraseña si la cuenta es nueva)
+  const tieneCorreoReal = !candCorreo.startsWith('candidato_') || !candCorreo.endsWith('@jnpalabras.com');
+  const envio = tieneCorreoReal
+    ? await DB.enviarAccesoCandidato({ correo: candCorreo, nombre: c.nombre, asesor: nombreAsesor, nuevo: isNewUser })
+    : { enviado: false, motivo: 'sin_destinatario' };
 
   closeModal('modal-accept-application');
   showToast('🎉 ¡Solicitud Aprobada!', `El perfil de ${c.nombre} ha sido creado e integrado al programa con éxito.`, 'success', 6000);
@@ -5735,7 +5832,8 @@ async function confirmAcceptApplication(id) {
     correo: candCorreo,
     password: tempPassword,
     asesor: nombreAsesor,
-    isNewUser: isNewUser
+    isNewUser: isNewUser,
+    envio
   });
 
   // Re-render
@@ -5746,17 +5844,23 @@ async function confirmAcceptApplication(id) {
   }
 }
 
-function showCandidateCredentialsSentModal({ candidato, correo, password, asesor, isNewUser }) {
+function showCandidateCredentialsSentModal({ candidato, correo, password, asesor, isNewUser, envio }) {
+  const enviado = !!(envio && envio.enviado);
+  const motivoTxt = {
+    no_configurado: 'El envío de correos aún no está configurado en el servidor.',
+    sin_destinatario: 'El candidato no tiene un correo válido.',
+    usuario_no_encontrado: 'No se encontró la cuenta del candidato.',
+  }[envio && envio.motivo] || 'El servicio de correo no respondió.';
   const modalHtml = `
     <div class="modal-overlay visible open" id="modal-credentials-sent" role="dialog" aria-modal="true" style="z-index:100000;" onclick="if(event.target===this) closeModal('modal-credentials-sent')">
       <div class="modal modal-card" style="max-width:620px;width:95%;border-radius:24px;padding:0;overflow:hidden;background:#ffffff;box-shadow:0 25px 50px -12px rgba(0,0,0,0.3);">
-        <div style="background:#059669;color:#ffffff;padding:22px 28px;display:flex;align-items:center;justify-content:space-between;">
+        <div style="background:${enviado ? '#059669' : '#b45309'};color:#ffffff;padding:22px 28px;display:flex;align-items:center;justify-content:space-between;">
           <div style="display:flex;align-items:center;gap:14px;">
             <div style="width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:1.4rem;">
               ✉️
             </div>
             <div>
-              <div style="font-weight:800;font-size:1.25rem;font-family:var(--font-heading);">¡Acceso Enviado al Correo!</div>
+              <div style="font-weight:800;font-size:1.25rem;font-family:var(--font-heading);">${enviado ? '¡Acceso enviado al correo!' : 'Cuenta creada · correo no enviado'}</div>
               <div style="font-size:0.8rem;opacity:0.9;">Cuenta activada para seguimiento de proceso en JN Palabras</div>
             </div>
           </div>
@@ -5766,7 +5870,9 @@ function showCandidateCredentialsSentModal({ candidato, correo, password, asesor
         <div style="padding:24px 28px;">
           <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:16px;padding:16px;margin-bottom:18px;">
             <div style="font-size:0.85rem;color:#166534;font-weight:700;margin-bottom:10px;">
-              🚀 Se ha despachado el correo electrónico oficial con las credenciales de ingreso:
+              ${enviado
+                ? (isNewUser ? '✅ Se envió al candidato un correo con un enlace para crear su contraseña (válido 7 días). También puede entrar con la contraseña provisional:' : '✅ Se envió al candidato un correo avisando de la aprobación. Entra con su cuenta habitual:')
+                : `⚠️ ${motivoTxt} Comparte estos datos con el candidato por otra vía:`}
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#ffffff;padding:12px 16px;border-radius:12px;border:1px solid #dcfce7;font-size:0.825rem;">
               <div>
@@ -5784,18 +5890,6 @@ function showCandidateCredentialsSentModal({ candidato, correo, password, asesor
             </div>
           </div>
 
-          <!-- Vista Previa del Email Despachado -->
-          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:16px;font-size:0.8rem;color:#334155;line-height:1.5;max-height:170px;overflow-y:auto;font-family:monospace;">
-            <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">Asunto: 🎉 ¡Bienvenido a JN Palabras! Acceso a tu portal de candidato</div>
-            <div>Estimado/a ${escapeHtml(candidato.nombre)},</div><br>
-            <div>Tu solicitud al programa de homologación e inserción laboral en Alemania con JN Palabras ha sido APROBADA. Puedes ingresar a tu cuenta de seguimiento en tiempo real con las siguientes credenciales:</div>
-            <div style="margin:8px 0;padding:8px 12px;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;">
-              <strong>Portal:</strong> ${window.location.origin || 'https://jnpalabras.com'}<br>
-              <strong>Usuario:</strong> ${escapeHtml(correo)}<br>
-              <strong>Contraseña:</strong> ${escapeHtml(password)}
-            </div>
-            <div>Tu asesor asignado para acompañarte en tu homologación y visado es: <strong>${escapeHtml(asesor)}</strong>.</div>
-          </div>
         </div>
 
         <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 28px;display:flex;justify-content:space-between;align-items:center;">
@@ -11685,7 +11779,16 @@ async function submitRegistration(e) {
 // INIT
 // ──────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
+  // Enlace de correo para crear/restablecer contraseña: #restablecer=TOKEN
+  const resetMatch = window.location.hash.match(/^#restablecer=(.+)$/);
+  let resetToken = null;
+  if (resetMatch) {
+    resetToken = decodeURIComponent(resetMatch[1]);
+    window.history.replaceState(null, '', window.location.pathname + '#login');
+  }
+
   await DB.init();
+  if (resetToken) setTimeout(() => showSetPasswordModal(resetToken), 400);
 
   const session = DB.getSession();
   const rawHash = window.location.hash.replace('#', '').trim();
@@ -11767,6 +11870,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   window.addEventListener('hashchange', () => {
+    // Enlace de contraseña abierto en una pestaña donde la web ya estaba cargada
+    const m = window.location.hash.match(/^#restablecer=(.+)$/);
+    if (m) {
+      window.history.replaceState(null, '', window.location.pathname + '#login');
+      showSetPasswordModal(decodeURIComponent(m[1]));
+      return;
+    }
     const hash = window.location.hash.replace('#', '').trim();
     if (!hash) {
       if (State.currentView === 'public') {

@@ -22,5 +22,15 @@ services:
       # Clave para firmar las sesiones de la API (Render la genera automáticamente)
       - key: AUTH_SECRET
         generateValue: true
+      # Correo (Resend): clave API y remitente verificado en jnpalabras.com
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: JN Palabras <no-reply@jnpalabras.com>
+      - key: EMAIL_REPLY_TO
+        value: info@jnpalabras.com
+      # URL pública de la plataforma para los enlaces de los correos
+      - key: APP_URL
+        sync: false
 
 

@@ -323,6 +323,29 @@ const DB = {
     return usuario || null;
   },
 
+  /** Usuario por correo con el hash actual de su contraseña (solo para uso interno del servidor). */
+  async getCredencialesPorCorreo(correo) {
+    const clean = (correo || '').trim().toLowerCase();
+    if (!clean) return null;
+    if (isPostgresConfigured()) {
+      const res = await query('SELECT id, nombre, correo, roles, activo, contrasena_hash FROM usuarios WHERE LOWER(correo) = $1 LIMIT 1;', [clean]);
+      return res.rows[0] || null;
+    }
+    const u = (this.get().usuarios || []).find(x => x.correo && x.correo.trim().toLowerCase() === clean);
+    return u ? { id: u.id, nombre: u.nombre, correo: u.correo, roles: u.roles, activo: u.activo, contrasena_hash: u.contrasena || '' } : null;
+  },
+
+  async getCredencialesPorId(id) {
+    if (isPostgresConfigured()) {
+      const resolved = resolveUserId(id);
+      if (!resolved) return null;
+      const res = await query('SELECT id, nombre, correo, roles, activo, contrasena_hash FROM usuarios WHERE id = $1 LIMIT 1;', [resolved]);
+      return res.rows[0] || null;
+    }
+    const u = (this.get().usuarios || []).find(x => x.id === id);
+    return u ? { id: u.id, nombre: u.nombre, correo: u.correo, roles: u.roles, activo: u.activo, contrasena_hash: u.contrasena || '' } : null;
+  },
+
   async findUsuarioById(id) {
     if (isPostgresConfigured()) {
       try {

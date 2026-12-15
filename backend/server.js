@@ -3,9 +3,32 @@ const express = require('express');
 const cors = require('cors');
 const DB = require('./database.js');
 const { isPostgresConfigured, query } = require('./db/pool');
-const { STAFF_ROLES, createToken, readAuth, requireAuth, requireRole, hasRole } = require('./auth');
+const { STAFF_ROLES, createToken, createPasswordToken, verifyPasswordToken, huellaContrasena, readAuth, requireAuth, requireRole, hasRole } = require('./auth');
+const Email = require('./email');
 
 const app = express();
+// Render pone un proxy delante: así req.ip es la IP real del visitante.
+app.set('trust proxy', 1);
+
+// Límite sencillo de peticiones en memoria (evita usar la web para enviar correos masivos).
+function limitador({ max, ventanaMs, clave = req => req.ip }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const k = clave(req);
+    const ahora = Date.now();
+    const lista = (hits.get(k) || []).filter(t => ahora - t < ventanaMs);
+    if (lista.length >= max) {
+      return res.status(429).json({ error: 'Demasiados intentos. Prueba de nuevo más tarde.' });
+    }
+    lista.push(ahora);
+    hits.set(k, lista);
+    if (hits.size > 5000) hits.clear();
+    next();
+  };
+}
+const limiteCorreos = limitador({ max: 5, ventanaMs: 15 * 60 * 1000 });
+const limiteRestablecer = limitador({ max: 10, ventanaMs: 15 * 60 * 1000 });
+const limiteSolicitudes = limitador({ max: 5, ventanaMs: 60 * 60 * 1000 });
 
 // CORS: solo dominios conocidos. FRONTEND_URL admite varios separados por comas.
 const allowedOrigins = [
@@ -96,6 +119,67 @@ app.post('/api/auth/login', async (req, res) => {
   } catch (err) {
     console.error('Error en /api/auth/login:', err.message);
     res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// ── CORREOS DE CUENTA ──────────────────────────────────────────────
+const PWD_RESET_TTL = 60 * 60 * 1000;          // 1 hora
+const PWD_BIENVENIDA_TTL = 7 * 24 * 60 * 60 * 1000; // 7 días
+
+function enlaceContrasena(token) {
+  return `${Email.appUrl()}/#restablecer=${encodeURIComponent(token)}`;
+}
+
+// ¿Olvidaste tu contraseña? Responde siempre igual para no revelar qué correos existen.
+app.post('/api/auth/olvide', limiteCorreos, async (req, res) => {
+  const correo = (req.body && typeof req.body.correo === 'string') ? req.body.correo.trim().toLowerCase() : '';
+  try {
+    if (Email.correoValido(correo)) {
+      const u = await DB.getCredencialesPorCorreo(correo);
+      if (u && u.activo !== false) {
+        const token = createPasswordToken(u.id, u.contrasena_hash, PWD_RESET_TTL);
+        await Email.correoRecuperarContrasena({ correo: u.correo, nombre: u.nombre, enlace: enlaceContrasena(token) });
+      }
+    }
+  } catch (err) {
+    console.error('Error en /api/auth/olvide:', err.message);
+  }
+  res.json({ ok: true });
+});
+
+// Crear o restablecer la contraseña con el enlace recibido por correo.
+app.post('/api/auth/restablecer', limiteRestablecer, async (req, res) => {
+  try {
+    const { token, contrasena } = req.body || {};
+    if (typeof contrasena !== 'string' || contrasena.length < 8 || contrasena.length > 200) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
+    }
+    const p = verifyPasswordToken(token);
+    const u = p ? await DB.getCredencialesPorId(p.sub) : null;
+    if (!p || !u || u.activo === false || huellaContrasena(u.contrasena_hash) !== p.pwd) {
+      return res.status(400).json({ error: 'El enlace no es válido o ha caducado. Solicita uno nuevo.' });
+    }
+    await DB.updateUsuarioAsync(u.id, { contrasena });
+    res.json({ ok: true, correo: u.correo });
+  } catch (err) {
+    console.error('Error en /api/auth/restablecer:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// Correo de acceso al aprobar a un candidato (lo lanza un asesor desde la plataforma).
+app.post('/api/auth/enviar-acceso', requireRole(...STAFF_ROLES), async (req, res) => {
+  try {
+    const { correo, nombre, asesor, nuevo } = req.body || {};
+    if (!Email.correoValido(correo)) return res.json({ enviado: false, motivo: 'sin_destinatario' });
+    const u = await DB.getCredencialesPorCorreo(correo);
+    if (!u) return res.status(404).json({ enviado: false, motivo: 'usuario_no_encontrado' });
+    const enlace = nuevo ? enlaceContrasena(createPasswordToken(u.id, u.contrasena_hash, PWD_BIENVENIDA_TTL)) : null;
+    const r = await Email.correoAccesoCandidato({ correo: u.correo, nombre: nombre || u.nombre, asesor, enlaceContrasena: enlace });
+    res.json(r);
+  } catch (err) {
+    console.error('Error en /api/auth/enviar-acceso:', err.message);
+    res.status(500).json({ enviado: false, motivo: 'error_interno' });
   }
 });
 
@@ -199,7 +283,7 @@ app.get('/api/candidatos/:id', requireAuth, async (req, res) => {
 });
 
 // Público: el formulario de aplicación de la web crea candidatos sin sesión.
-app.post('/api/candidatos', async (req, res) => {
+app.post('/api/candidatos', (req, res, next) => (req.auth ? next() : limiteSolicitudes(req, res, next)), async (req, res) => {
   try {
     const datos = { ...req.body };
     const anonimo = !req.auth;
@@ -213,7 +297,19 @@ app.post('/api/candidatos', async (req, res) => {
       }
     }
     const nuevo = await DB.createCandidatoAsync(datos);
-    if (anonimo && nuevo) await DB.notificarNuevaSolicitudAsync(nuevo).catch(e => console.warn('Aviso de notificación:', e.message));
+    if (anonimo && nuevo) {
+      await DB.notificarNuevaSolicitudAsync(nuevo).catch(e => console.warn('Aviso de notificación:', e.message));
+      // Correos en segundo plano: no retrasan la respuesta al formulario.
+      const cand = { ...datos, ...nuevo, correo: datos.correo };
+      Email.correoConfirmacionSolicitud(cand).catch(() => {});
+      DB.getAllUsuariosAsync().then(usuarios => {
+        const parse = r => Array.isArray(r) ? r : (() => { try { return JSON.parse(r); } catch (e) { return [r]; } })();
+        const equipo = (usuarios || [])
+          .filter(u => u.activo !== false && parse(u.roles).some(r => r === 'Asesor' || r === 'Super Asesor'))
+          .map(u => u.correo);
+        return Email.correoAvisoEquipo(equipo, cand);
+      }).catch(e => console.warn('Aviso por correo al equipo:', e.message));
+    }
     res.status(201).json(nuevo);
   } catch (err) {
     console.error('Error en POST /api/candidatos:', err.message);

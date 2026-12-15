@@ -65,6 +65,35 @@ function verifyToken(token) {
   }
 }
 
+// ── Enlaces para crear o restablecer contraseña ──────────────────
+// Llevan una huella del hash actual de la contraseña: en cuanto la contraseña cambia,
+// el enlace deja de valer (un solo uso) sin necesidad de guardarlo en la base.
+function huellaContrasena(hashActual) {
+  return crypto.createHash('sha256').update(String(hashActual || '')).digest('base64url').slice(0, 16);
+}
+
+function createPasswordToken(usuarioId, hashActual, ttlMs) {
+  const payload = { sub: usuarioId, pwd: huellaContrasena(hashActual), exp: Date.now() + ttlMs, tipo: 'pwd' };
+  const body = b64url(JSON.stringify(payload));
+  return `${body}.${sign('pwd:' + body)}`;
+}
+
+/** Devuelve { sub, pwd } si la firma y la caducidad son válidas (la huella se comprueba fuera). */
+function verifyPasswordToken(token) {
+  if (typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, firma] = token.split('.');
+  const a = Buffer.from(firma || '');
+  const b = Buffer.from(sign('pwd:' + body));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!p || p.tipo !== 'pwd' || !p.sub || typeof p.exp !== 'number' || p.exp < Date.now()) return null;
+    return p;
+  } catch (e) {
+    return null;
+  }
+}
+
 /** Lee el token (si lo hay) y deja req.auth = payload o null. No bloquea. */
 function readAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -98,6 +127,9 @@ module.exports = {
   STAFF_ROLES,
   createToken,
   verifyToken,
+  createPasswordToken,
+  verifyPasswordToken,
+  huellaContrasena,
   readAuth,
   requireAuth,
   requireRole,
