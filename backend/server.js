@@ -6,6 +6,7 @@ const { isPostgresConfigured, query } = require('./db/pool');
 const { STAFF_ROLES, createToken, createPasswordToken, verifyPasswordToken, huellaContrasena, readAuth, requireAuth, requireRole, hasRole } = require('./auth');
 const Email = require('./email');
 const store = require('./store');
+const Permisos = require('./permisos');
 const { router: registrosRouter, estadoPorRegistro } = require('./routes/registros');
 
 const app = express();
@@ -86,6 +87,13 @@ function publicState(data) {
 }
 
 app.use(readAuth);
+
+// Alcance de datos de quien hace la petición (ver permisos.js).
+async function alcanceDe(req, estado) {
+  const base = estado || await DB.getAsync();
+  await store.asegurarEsquema();
+  return Permisos.alcance(req, base, c => store.colecciones[c].list());
+}
 
 // Notas, notificaciones y demás colecciones: un endpoint por entidad, guardado por registro.
 app.use('/api', registrosRouter);
@@ -192,8 +200,9 @@ app.post('/api/auth/enviar-acceso', requireRole(...STAFF_ROLES), async (req, res
 
 app.get('/api/users', requireAuth, async (req, res) => {
   try {
-    const usuarios = await DB.getAllUsuariosAsync();
-    res.json((usuarios || []).map(sanitizeUser));
+    const usuarios = ((await DB.getAllUsuariosAsync()) || []).map(sanitizeUser);
+    if (Permisos.esStaff(req)) return res.json(usuarios);
+    res.json(Permisos.usuariosVisibles({ staff: false, me: req.auth.sub }, usuarios));
   } catch (err) {
     console.error('Error en GET /api/users:', err.message);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -203,7 +212,8 @@ app.get('/api/users', requireAuth, async (req, res) => {
 app.get('/api/users/:id', requireAuth, async (req, res) => {
   try {
     const usuario = await DB.findUsuarioById(req.params.id);
-    if (usuario) res.json(sanitizeUser(usuario));
+    const visibles = usuario ? Permisos.usuariosVisibles({ staff: Permisos.esStaff(req), me: req.auth.sub }, [sanitizeUser(usuario)]) : [];
+    if (visibles.length) res.json(visibles[0]);
     else res.status(404).json({ error: 'No encontrado' });
   } catch (err) {
     console.error('Error en GET /api/users/:id:', err.message);
@@ -271,6 +281,10 @@ app.get('/api/candidatos', requireAuth, async (req, res) => {
     } else {
       candidatos = await DB.getCandidatosAsync();
     }
+    if (!Permisos.esStaff(req)) {
+      const a = await alcanceDe(req);
+      candidatos = (candidatos || []).filter(c => Permisos.veCandidato(a, c));
+    }
     res.json(candidatos);
   } catch (err) {
     console.error('Error en GET /api/candidatos:', err.message);
@@ -281,7 +295,8 @@ app.get('/api/candidatos', requireAuth, async (req, res) => {
 app.get('/api/candidatos/:id', requireAuth, async (req, res) => {
   try {
     const candidato = await DB.getCandidatoByIdAsync(req.params.id);
-    if (candidato) res.json(candidato);
+    const visible = candidato && (Permisos.esStaff(req) || Permisos.veCandidato(await alcanceDe(req), candidato));
+    if (visible) res.json(candidato);
     else res.status(404).json({ error: 'No encontrado' });
   } catch (err) {
     console.error('Error en GET /api/candidatos/:id:', err.message);
@@ -294,12 +309,15 @@ app.post('/api/candidatos', (req, res, next) => (req.auth ? next() : limiteSolic
   try {
     const datos = { ...req.body };
     const anonimo = !req.auth;
-    if (anonimo) {
-      // Sin sesión no se puede asignar asesor, usuario, socio ni empresa, ni saltarse la revisión.
+    if (!Permisos.esStaff(req)) {
+      // Fuera del equipo no se puede asignar asesor, usuario, socio ni empresa, ni saltarse la revisión.
       ['id', 'id_usuario', 'id_asesor', 'nombre_asesor', 'id_socio', 'id_empresa_asignada',
        'empresa_asignada_nombre', 'id_vacante_asignada', 'aprobado_por', 'fecha_aprobacion'].forEach(k => delete datos[k]);
-      datos.estado_solicitud = 'Pendiente';
-      if (!datos.nombre || typeof datos.nombre !== 'string' || !datos.correo || typeof datos.correo !== 'string') {
+      // Solo se admiten los dos estados de entrada; nunca 'Aprobada' sin revisión.
+      datos.estado_solicitud = datos.estado_solicitud === 'No elegible' ? 'No elegible' : 'Pendiente';
+      // Un socio que refiere a alguien queda como su socio de referencia.
+      if (!anonimo && Permisos.yo(req) && (req.auth.roles || []).includes('Socio')) datos.id_socio = req.auth.sub;
+      if (!datos.nombre || typeof datos.nombre !== 'string' || (anonimo && (!datos.correo || typeof datos.correo !== 'string'))) {
         return res.status(400).json({ error: 'Nombre y correo son obligatorios' });
       }
     }
@@ -326,7 +344,17 @@ app.post('/api/candidatos', (req, res, next) => (req.auth ? next() : limiteSolic
 
 app.put('/api/candidatos/:id', requireAuth, async (req, res) => {
   try {
-    const editado = await DB.updateCandidatoAsync(req.params.id, req.body);
+    let cambios = req.body;
+    if (!Permisos.esStaff(req)) {
+      // Fuera del equipo, solo el propio candidato edita su ficha, y sin tocar los campos del proceso.
+      const actual = await DB.getCandidatoByIdAsync(req.params.id);
+      const a = await alcanceDe(req);
+      if (!actual || !a.propios.has(actual.id)) {
+        return res.status(403).json({ error: 'No tienes permisos para editar este candidato' });
+      }
+      cambios = Permisos.cambiosPermitidosCandidato(a, req.body || {});
+    }
+    const editado = await DB.updateCandidatoAsync(req.params.id, cambios);
     if (editado) res.json(editado);
     else res.status(404).json({ error: 'Candidato no encontrado' });
   } catch (err) {
@@ -355,7 +383,11 @@ app.delete('/api/candidatos/:id', requireRole(...STAFF_ROLES), async (req, res) 
 // Empresas / Clínicas (B2B)
 app.get('/api/empresas', requireAuth, async (req, res) => {
   try {
-    const empresas = await DB.getEmpresasAsync();
+    let empresas = await DB.getEmpresasAsync();
+    if (!Permisos.esStaff(req)) {
+      const a = await alcanceDe(req);
+      empresas = (empresas || []).filter(e => Permisos.veEmpresa(a, e));
+    }
     res.json(empresas);
   } catch (err) {
     console.error('Error en GET /api/empresas:', err.message);
@@ -366,7 +398,7 @@ app.get('/api/empresas', requireAuth, async (req, res) => {
 app.get('/api/empresas/:id', requireAuth, async (req, res) => {
   try {
     const empresa = await DB.getEmpresaByIdAsync(req.params.id);
-    if (empresa) res.json(empresa);
+    if (empresa && (Permisos.esStaff(req) || Permisos.veEmpresa(await alcanceDe(req), empresa))) res.json(empresa);
     else res.status(404).json({ error: 'Empresa no encontrada' });
   } catch (err) {
     console.error('Error en GET /api/empresas/:id:', err.message);
@@ -386,7 +418,18 @@ app.post('/api/empresas', requireRole(...STAFF_ROLES), async (req, res) => {
 
 app.put('/api/empresas/:id', requireAuth, async (req, res) => {
   try {
-    const editada = await DB.updateEmpresaAsync(req.params.id, req.body);
+    let cambios = req.body;
+    if (!Permisos.esStaff(req)) {
+      // Una empresa solo edita su propia ficha y no puede cambiar a quién pertenece.
+      const a = await alcanceDe(req);
+      if (!a.empresasPropias.has(req.params.id)) {
+        return res.status(403).json({ error: 'No tienes permisos para editar esta empresa' });
+      }
+      cambios = { ...(req.body || {}) };
+      delete cambios.id;
+      delete cambios.id_usuario;
+    }
+    const editada = await DB.updateEmpresaAsync(req.params.id, cambios);
     if (editada) res.json(editada);
     else res.status(404).json({ error: 'Empresa no encontrada' });
   } catch (err) {
@@ -411,15 +454,26 @@ app.get('/api/db', async (req, res) => {
   try {
     const data = await DB.getAsync();
     if (!req.auth) return res.json(publicState(data));
+    const limpio = sanitizeState(data);
     // Notas, notificaciones y colecciones salen del almacén por registro (filtradas por usuario).
-    res.json({ ...sanitizeState(data), ...(await estadoPorRegistro(req)) });
+    if (Permisos.esStaff(req)) return res.json({ ...limpio, ...(await estadoPorRegistro(req)) });
+    // Fuera del equipo: solo lo que pertenece a quien pregunta.
+    const a = await alcanceDe(req, data);
+    res.json({
+      ...publicState(data),
+      _public: false,
+      usuarios: Permisos.usuariosVisibles(a, limpio.usuarios || []),
+      candidatos: (data.candidatos || []).filter(c => Permisos.veCandidato(a, c)),
+      empresas: (data.empresas || []).filter(e => Permisos.veEmpresa(a, e)),
+      ...(await estadoPorRegistro(req, a))
+    });
   } catch (err) {
     console.error('Error en GET /api/db:', err.message);
     res.status(500).json({ error: 'Error obteniendo estado de la base de datos' });
   }
 });
 
-app.post('/api/db', requireAuth, async (req, res) => {
+app.post('/api/db', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     // Protección: nunca sobrescribir el estado completo con la versión pública reducida.
     if (!req.body || typeof req.body !== 'object' || req.body._public || !Array.isArray(req.body.usuarios)) {
@@ -428,7 +482,8 @@ app.post('/api/db', requireAuth, async (req, res) => {
     // Retrocompatibilidad con clientes antiguos: nunca reemplaza el estado entero ni toca
     // las colecciones que ya se guardan por registro (se fusiona solo el resto de claves).
     const entrante = { ...req.body };
-    ['notas', 'notificaciones', ...store.COLECCIONES].forEach(k => delete entrante[k]);
+    // Los usuarios (y sus roles) solo cambian por /api/users, nunca por el estado completo.
+    ['notas', 'notificaciones', 'usuarios', ...store.COLECCIONES].forEach(k => delete entrante[k]);
     const actual = DB.get();
     await DB.saveAsync({ ...actual, ...entrante });
     res.json({ success: true, aviso: 'Notas, notificaciones y colecciones se guardan ahora por registro' });

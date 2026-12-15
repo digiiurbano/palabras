@@ -135,7 +135,7 @@ const DB = {
         if (stored) {
           this.data = JSON.parse(stored);
           if (this.data && Array.isArray(this.data.candidatos)) {
-            this.data.candidatos = this.data.candidatos.filter(c => c && c.id && !DEMO_CANDIDATE_IDS.includes(c.id) && !c.nombre?.toLowerCase().includes('prueba'));
+            this.data.candidatos = this.data.candidatos.filter(c => c && c.id && !DEMO_CANDIDATE_IDS.includes(c.id));
           }
         }
       } catch (e) { }
@@ -186,7 +186,6 @@ const DB = {
             let remoteCandidatos = Array.isArray(remote.candidatos) ? remote.candidatos : [];
             const finalCandidatos = remoteCandidatos.filter(c => {
               if (!c || !c.nombre) return false;
-              if (c.nombre.toLowerCase().includes('prueba')) return false;
               if (DEMO_CANDIDATE_IDS.includes(c.id)) return false;
               if (deletedIds.includes(c.id)) return false;
               return true;
@@ -604,6 +603,10 @@ const DB = {
       // No dejar datos de candidatos en el navegador al cerrar sesión (equipos compartidos).
       localStorage.removeItem(DB_STORAGE_KEY);
       localStorage.removeItem(SYNC_KEY);
+      // Ni el rol ni la vista del usuario anterior pasan al siguiente que entre.
+      localStorage.removeItem('jnp_active_role');
+      localStorage.removeItem('jnp_current_view');
+      localStorage.removeItem('jnp_current_sidebar');
     } catch (e) { }
     this.data = null;
     this._snap = null;
@@ -619,7 +622,7 @@ const DB = {
     // Purgar incondicionalmente cualquier registro demo o eliminado para operar en modo producción limpio
     const filtered = list.filter(c => {
       if (!c || !c.nombre) return false;
-      if (c.nombre.toLowerCase().includes('prueba') || c.id === 'c-1790184385853') return false;
+      if (c.id === 'c-1790184385853') return false;
       if (demoIds.includes(c.id)) return false;
       if (deletedIds.includes(c.id)) return false;
       return true;

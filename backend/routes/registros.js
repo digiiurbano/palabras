@@ -10,6 +10,13 @@
 const express = require('express');
 const { STAFF_ROLES, requireAuth, hasRole } = require('../auth');
 const store = require('../store');
+const DB = require('../database.js');
+const Permisos = require('../permisos');
+
+// Alcance de datos de quien pregunta (ver permisos.js).
+async function alcanceDe(req) {
+  return Permisos.alcance(req, await DB.getAsync(), c => store.colecciones[c].list());
+}
 
 const router = express.Router();
 
@@ -79,6 +86,10 @@ router.post('/notas', requireAuth, jsonNormal, manejar(async (req, res) => {
   }
   if (body.contenido !== undefined && typeof body.contenido !== 'string') {
     return res.status(400).json({ error: 'contenido debe ser texto' });
+  }
+  // Fuera del equipo (y profesores) solo se anota en la ficha propia.
+  if (!puedeLeerTodasNotas(req) && !(await alcanceDe(req)).propios.has(body.id_candidato)) {
+    return res.status(403).json({ error: 'No tienes permisos para anotar en este candidato' });
   }
   const ahora = new Date();
   const datos = {
@@ -176,7 +187,10 @@ const elegirJson = (req, res, next) => (req.params.col === 'documentos' ? jsonDo
 router.get('/colecciones/:col', requireAuth, manejar(async (req, res) => {
   const repo = repoDe(req, res);
   if (!repo) return;
-  res.json(await repo.list());
+  const lista = await repo.list();
+  if (Permisos.esStaff(req)) return res.json(lista);
+  const a = await alcanceDe(req);
+  res.json(lista.filter(r => Permisos.veRegistro(a, req.params.col, r)));
 }));
 
 // Crea el registro si no existe; si existe exige `version` (409 si otra persona lo cambió).
@@ -186,6 +200,13 @@ router.put('/colecciones/:col/:id', requireAuth, elegirJson, manejar(async (req,
   if (!store.idValido(req.params.id)) return res.status(400).json({ error: 'id no válido' });
   if (!esObjeto(req.body)) return res.status(400).json({ error: 'Cuerpo no válido' });
   const actual = await repo.get(req.params.id);
+  if (!Permisos.esStaff(req)) {
+    const a = await alcanceDe(req);
+    if (actual && !Permisos.veRegistro(a, req.params.col, actual)) return res.status(404).json({ error: 'Registro no encontrado' });
+    if (!Permisos.puedeEscribirRegistro(a, req.params.col, actual, cambiosDe(req.body))) {
+      return res.status(403).json({ error: 'No tienes permisos para guardar este registro' });
+    }
+  }
   if (!actual) {
     const { registro } = await repo.insert({ ...cambiosDe(req.body), id: req.params.id }, yo(req));
     return res.status(201).json(registro);
@@ -200,6 +221,9 @@ router.delete('/colecciones/:col/:id', requireAuth, manejar(async (req, res) => 
   if (!repo) return;
   const actual = await repo.get(req.params.id);
   if (!actual) return res.status(404).json({ error: 'Registro no encontrado' });
+  if (!Permisos.esStaff(req) && !Permisos.veRegistro(await alcanceDe(req), req.params.col, actual)) {
+    return res.status(404).json({ error: 'Registro no encontrado' });
+  }
   if (actual.creado_por !== yo(req) && !hasRole(req, ...STAFF_ROLES)) {
     return res.status(403).json({ error: 'No tienes permisos para borrar este registro' });
   }
@@ -208,13 +232,17 @@ router.delete('/colecciones/:col/:id', requireAuth, manejar(async (req, res) => 
 }));
 
 /** Estado por registro para GET /api/db, filtrado según quién pregunta. */
-async function estadoPorRegistro(req) {
+async function estadoPorRegistro(req, alcance = null) {
   await store.asegurarEsquema();
+  const a = Permisos.esStaff(req) ? null : (alcance || await alcanceDe(req));
   const out = {
     notas: await store.notas.list(puedeLeerTodasNotas(req) ? {} : { creado_por: yo(req) }),
     notificaciones: await store.notificaciones.list({ id_usuario_dest: yo(req) })
   };
-  for (const c of store.COLECCIONES) out[c] = await store.colecciones[c].list();
+  for (const c of store.COLECCIONES) {
+    const lista = await store.colecciones[c].list();
+    out[c] = a ? lista.filter(r => Permisos.veRegistro(a, c, r)) : lista;
+  }
   return out;
 }
 

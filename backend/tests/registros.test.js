@@ -68,9 +68,14 @@ async function api(token, method, url, body) {
 }
 
 const RUN = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
-const CAND = `cand-test-${RUN}`;
+// Ficha real del candidato de prueba (enlazada por correo): solo en ella puede escribir.
+let CAND = `cand-test-${RUN}`;
 
-before(arrancar);
+before(async () => {
+  await arrancar();
+  const ficha = await api(asesorB, 'POST', '/api/candidatos', { nombre: 'Candidata Registros', correo: 'c@test.local' });
+  if (ficha.status === 201 && ficha.json && ficha.json.id) CAND = ficha.json.id;
+});
 after(async () => { await parar(); fs.rmSync(TMP, { recursive: true, force: true }); });
 
 test('sin sesión no se puede leer ni escribir', async () => {

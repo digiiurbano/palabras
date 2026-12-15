@@ -319,7 +319,11 @@ async function handleLogin(e) {
     
     if (user) {
       State.currentUser = user;
-      if (user && !State.activeRole) State.activeRole = (user.roles && user.roles.length > 0) ? user.roles[0] : 'Candidato';
+      // El rol activo siempre sale de los roles del usuario que entra, nunca de una sesión anterior.
+      const rolesUsuario = Array.isArray(user.roles) ? user.roles : [];
+      if (!State.activeRole || (!rolesUsuario.includes(State.activeRole) && !rolesUsuario.includes('Admin'))) {
+        State.activeRole = rolesUsuario.length > 0 ? rolesUsuario[0] : 'Candidato';
+      }
       State.currentSidebar = null;
       try {
         localStorage.setItem('jnp_active_role', State.activeRole);
@@ -3480,6 +3484,7 @@ function renderAdvisorSpeechDrawerAndModals(allCandidatos) {
                   <option value="B1">B1 (Intermedio)</option>
                   <option value="B2">B2 (Médico Homologable)</option>
                   <option value="C1">C1 (Avanzado)</option>
+                  <option value="C2">C2 (Dominio)</option>
                 </select>
               </div>
             </div>
@@ -4384,9 +4389,9 @@ function getCandidateDocumentsList(c) {
   const doc1 = isDoc1Deleted ? null : (dbPasaporte ? {
     id: dbPasaporte.id,
     nombre: dbPasaporte.nombre,
-    subtitulo: `República de ${pais} · Válido hasta: 12/2028`,
-    estado: dbPasaporte.estado || 'Aprobado',
-    isPending: false,
+    subtitulo: `Identificación oficial · ${pais}`,
+    estado: dbPasaporte.estado || 'Pendiente',
+    isPending: dbPasaporte.estado !== 'Aprobado',
     badgeLabel: dbPasaporte.estado === 'Aprobado' ? 'VALIDADO' : 'EN REVISIÓN',
     badgeColor: dbPasaporte.estado === 'Aprobado' ? '#10b981' : '#3b82f6',
     fileData: dbPasaporte.fileData || null,
@@ -4396,16 +4401,16 @@ function getCandidateDocumentsList(c) {
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`
   } : {
     id: `doc-pasaporte-${c.id}`,
-    nombre: `Pasaporte_${lastName}.pdf`,
-    subtitulo: `República de ${pais} · Válido hasta: 12/2028`,
-    estado: 'Aprobado',
-    isPending: false,
-    badgeLabel: 'VALIDADO',
-    badgeColor: '#10b981',
+    nombre: 'Pasaporte',
+    subtitulo: 'Documento requerido · Pendiente de subir',
+    estado: 'Pendiente',
+    isPending: true,
+    badgeLabel: 'PENDIENTE',
+    badgeColor: '#64748b',
     fileData: null,
     categoria: 'Identificación Oficial',
-    tamano: '1.4 MB',
-    fecha: '12/2024',
+    tamano: '',
+    fecha: '',
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`
   });
 
@@ -4418,10 +4423,10 @@ function getCandidateDocumentsList(c) {
     id: dbTitulo.id,
     nombre: dbTitulo.nombre,
     subtitulo: `Apostillado en ${pais} · Homologación: ${homologacion}`,
-    estado: dbTitulo.estado || (isHomologado ? 'Aprobado' : 'Certificado por Ministerio'),
-    isPending: false,
-    badgeLabel: isHomologado ? 'HOMOLOGADO' : 'CERTIFICADO',
-    badgeColor: isHomologado ? '#10b981' : '#0284c7',
+    estado: dbTitulo.estado || 'Pendiente',
+    isPending: dbTitulo.estado !== 'Aprobado',
+    badgeLabel: dbTitulo.estado === 'Aprobado' ? (isHomologado ? 'HOMOLOGADO' : 'VALIDADO') : 'EN REVISIÓN',
+    badgeColor: dbTitulo.estado === 'Aprobado' ? '#10b981' : '#3b82f6',
     fileData: dbTitulo.fileData || null,
     categoria: dbTitulo.categoria || 'Formación Médica',
     tamano: dbTitulo.tamano || '2.8 MB',
@@ -4429,16 +4434,16 @@ function getCandidateDocumentsList(c) {
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>`
   } : {
     id: `doc-titulo-${c.id}`,
-    nombre: `Diploma_${cleanEspSlug}.pdf`,
-    subtitulo: `Apostillado en ${pais} · Homologación: ${homologacion}`,
-    estado: isHomologado ? 'Aprobado' : 'Certificado por Ministerio',
-    isPending: false,
-    badgeLabel: isHomologado ? 'HOMOLOGADO' : 'CERTIFICADO',
-    badgeColor: isHomologado ? '#10b981' : '#0284c7',
+    nombre: 'Título universitario apostillado',
+    subtitulo: 'Documento requerido · Pendiente de subir',
+    estado: 'Pendiente',
+    isPending: true,
+    badgeLabel: 'PENDIENTE',
+    badgeColor: '#64748b',
     fileData: null,
     categoria: 'Formación Médica',
-    tamano: '2.8 MB',
-    fecha: '06/2024',
+    tamano: '',
+    fecha: '',
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>`
   });
 
@@ -4451,10 +4456,10 @@ function getCandidateDocumentsList(c) {
     id: dbIdioma.id,
     nombre: dbIdioma.nombre,
     subtitulo: dbIdioma.estado === 'Aprobado' ? `Certificado ${cleanNivel} Validado` : 'ESPERANDO VALIDACIÓN',
-    estado: dbIdioma.estado || (isCertified ? 'Aprobado' : 'Esperando Validación'),
-    isPending: dbIdioma.estado !== 'Aprobado' && !isCertified,
-    badgeLabel: (dbIdioma.estado === 'Aprobado' || isCertified) ? 'VALIDADO' : 'ESPERANDO VALIDACIÓN',
-    badgeColor: (dbIdioma.estado === 'Aprobado' || isCertified) ? '#10b981' : '#d97706',
+    estado: dbIdioma.estado || 'Esperando Validación',
+    isPending: dbIdioma.estado !== 'Aprobado',
+    badgeLabel: dbIdioma.estado === 'Aprobado' ? 'VALIDADO' : 'ESPERANDO VALIDACIÓN',
+    badgeColor: dbIdioma.estado === 'Aprobado' ? '#10b981' : '#d97706',
     fileData: dbIdioma.fileData || null,
     categoria: dbIdioma.categoria || 'Competencia Lingüística',
     tamano: dbIdioma.tamano || '1.1 MB',
@@ -4462,16 +4467,16 @@ function getCandidateDocumentsList(c) {
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>`
   } : {
     id: `doc-idioma-${c.id}`,
-    nombre: `Certificado_Alemán_${cleanNivel}.pdf`,
-    subtitulo: isCertified ? `Certificado Oficial Goethe/telc ${cleanNivel}` : 'ESPERANDO VALIDACIÓN',
-    estado: isCertified ? 'Aprobado' : 'Esperando Validación',
-    isPending: !isCertified,
-    badgeLabel: isCertified ? 'VALIDADO' : 'ESPERANDO VALIDACIÓN',
-    badgeColor: isCertified ? '#10b981' : '#d97706',
+    nombre: 'Certificado de alemán (Goethe/telc)',
+    subtitulo: `Nivel declarado: ${cleanNivel} · Pendiente de subir`,
+    estado: 'Pendiente',
+    isPending: true,
+    badgeLabel: 'PENDIENTE',
+    badgeColor: '#64748b',
     fileData: null,
     categoria: 'Competencia Lingüística',
-    tamano: '1.1 MB',
-    fecha: '09/2024',
+    tamano: '',
+    fecha: '',
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>`
   });
 
@@ -4483,10 +4488,10 @@ function getCandidateDocumentsList(c) {
     id: dbCv.id,
     nombre: dbCv.nombre,
     subtitulo: 'Formato Europass/ZAV · Adaptado a Clínicas',
-    estado: dbCv.estado || 'Aprobado',
-    isPending: false,
-    badgeLabel: 'VALIDADO ZAV',
-    badgeColor: '#10b981',
+    estado: dbCv.estado || 'Pendiente',
+    isPending: dbCv.estado !== 'Aprobado',
+    badgeLabel: dbCv.estado === 'Aprobado' ? 'VALIDADO ZAV' : 'EN REVISIÓN',
+    badgeColor: dbCv.estado === 'Aprobado' ? '#10b981' : '#3b82f6',
     fileData: dbCv.fileData || null,
     categoria: dbCv.categoria || 'Curriculum Vitae',
     tamano: dbCv.tamano || '950 KB',
@@ -4494,16 +4499,16 @@ function getCandidateDocumentsList(c) {
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`
   } : {
     id: `doc-cv-${c.id}`,
-    nombre: `Lebenslauf_${lastName}_DE.pdf`,
-    subtitulo: `Formato Europass/ZAV · Perfil ${cleanEspTitle}`,
-    estado: 'Validado ZAV',
-    isPending: false,
-    badgeLabel: 'VALIDADO ZAV',
-    badgeColor: '#10b981',
+    nombre: 'Lebenslauf (CV en alemán)',
+    subtitulo: `Formato Europass/ZAV · Perfil ${cleanEspTitle} · Pendiente`,
+    estado: 'Pendiente',
+    isPending: true,
+    badgeLabel: 'PENDIENTE',
+    badgeColor: '#64748b',
     fileData: null,
     categoria: 'Curriculum Vitae',
-    tamano: '950 KB',
-    fecha: '10/2024',
+    tamano: '',
+    fecha: '',
     icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`
   });
 
@@ -4639,7 +4644,7 @@ function renderApplicationDetailsCardHTML(c) {
           <div>
             <div style="font-size:0.72rem; color:var(--slate-500); font-weight:700; text-transform:uppercase;">País & Edad</div>
             <div style="font-weight:600; color:var(--slate-900); font-size:0.9rem; margin-top:2px;">
-              ${c.pais || 'No indicado'} · ${c.edad ? c.edad + ' años' : 'Edad n/d'}
+              ${c.pais || 'No indicado'} · ${c.edad ? c.edad + ' años' : (c.respuestas_elegibilidad?.age || 'Edad n/d')}
             </div>
           </div>
         </div>
@@ -4800,7 +4805,7 @@ function renderProgramPhasesSummaryHTML(c) {
   const pctAsistencia = asistencia.asistencia_pct || (c.nivel_aleman === 'B2' || c.nivel_aleman === 'C1' ? 95 : 88);
   const hrsAsistencia = asistencia.horas || (c.nivel_aleman === 'B2' ? 160 : 120);
   const profNombre = asistencia.profesor || 'Profesor/a';
-  const asesorNombre = c.nombre_asesor || 'Nelson Matthiessen';
+  const asesorNombre = c.nombre_asesor || 'Sin asignar';
   const empresaNombre = c.empresa_asignada_nombre || c.empresa || null;
   const vacanteTitulo = c.vacante_asignada_titulo || c.vacante || null;
   const isAdmitted = !!c.aprobado_por || c.estado_solicitud === 'Aprobada' || c.estado_proceso !== 'Lead Nuevo';
@@ -5140,7 +5145,7 @@ function renderCandidateProfileHTML(c) {
                 <div class="candidate-hero-pill">
                   <div class="candidate-hero-pill-label">${t('prof_advisor_in_charge', 'ASESOR ENCARGADO')}</div>
                   <div class="candidate-hero-pill-val" style="display:flex;align-items:center;gap:6px;">
-                    <span style="font-weight:700;">${escapeHtml(c.nombre_asesor || 'Nelson Matthiessen')}</span>
+                    <span style="font-weight:700;">${escapeHtml(c.nombre_asesor || 'Sin asignar')}</span>
                     <button class="btn btn-xs" onclick="openReassignAdvisorModal('${c.id}')" style="padding:2px 8px;font-size:0.7rem;font-weight:700;border-radius:6px;background:#80102015;color:#801020;border:1px solid #80102030;cursor:pointer;" title="Reasignar asesor">${t('prof_advisor_change', 'Cambiar')}</button>
                   </div>
                 </div>
@@ -5371,7 +5376,7 @@ function renderCandidateProfilePage() {
   const id = State.viewingCandidateId || State.selectedCandidato;
   let c = (id && id !== 'c-1790184385853') ? DB.getCandidatoById(id) : null;
 
-  if (!c || (c.nombre && c.nombre.toLowerCase().includes('prueba'))) {
+  if (!c) {
     const list = DB.getCandidatos ? DB.getCandidatos() : [];
     if (list && list.length > 0) {
       c = list[0];
@@ -5499,6 +5504,7 @@ function openEditCandidateModal(id) {
               <option value="B1" ${c.nivel_aleman==='B1'?'selected':''}>B1 (Intermedio)</option>
               <option value="B2" ${c.nivel_aleman==='B2'||!c.nivel_aleman||c.nivel_aleman.includes('Ver Test')?'selected':''}>B2 (Requerido para Homologación)</option>
               <option value="C1" ${c.nivel_aleman==='C1'?'selected':''}>C1 (Avanzado / Médicos)</option>
+              <option value="C2" ${c.nivel_aleman==='C2'?'selected':''}>C2 (Dominio)</option>
             </select>
           </div>
           <div>
@@ -5693,6 +5699,7 @@ function openAcceptApplicationModal(id) {
                 <option value="B1" ${currentAleman==='B1'?'selected':''}>B1 (Intermedio)</option>
                 <option value="B2" ${currentAleman==='B2'?'selected':''}>B2 (Médico Homologable)</option>
                 <option value="C1" ${currentAleman==='C1'?'selected':''}>C1 (Avanzado)</option>
+                <option value="C2" ${currentAleman==='C2'?'selected':''}>C2 (Dominio)</option>
               </select>
             </div>
             <div>
@@ -5741,7 +5748,7 @@ async function confirmAcceptApplication(id) {
   const nivelAleman = $('accept-app-nivel')?.value || c.nivel_aleman || 'A1';
   const idAsesor = $('accept-app-asesor')?.value || c.id_asesor || (State.currentUser?.id);
   const asesorObj = DB.getUsuarios().find(u => u.id === idAsesor);
-  const nombreAsesor = asesorObj ? asesorObj.nombre : (c.nombre_asesor || 'Nelson Matthiessen');
+  const nombreAsesor = asesorObj ? asesorObj.nombre : (c.nombre_asesor || 'Sin asignar');
   const nota = $('accept-app-nota')?.value.trim();
 
   // 1. Asegurar cuenta de usuario para el candidato y credenciales de acceso
@@ -5781,7 +5788,8 @@ async function confirmAcceptApplication(id) {
     subespecialidad: especialidad,
     nivel_aleman: nivelAleman,
     estado_solicitud: 'Aprobada',
-    estado_proceso: '1er contacto, reclutamiento',
+    // Fase 1 del pipeline: la llamada de primer contacto aún no se ha hecho.
+    estado_proceso: 'Primer contacto / Cualificado (Cold Lead)',
     id_asesor: idAsesor,
     nombre_asesor: nombreAsesor,
     id_usuario: user ? user.id : c.id_usuario,
@@ -5816,6 +5824,14 @@ async function confirmAcceptApplication(id) {
     titulo: '🎉 ¡Bienvenido a JN Palabras! Solicitud Aprobada',
     mensaje: `Tu solicitud fue aprobada. Tu asesor es ${nombreAsesor}.`
   });
+  if (idAsesor && asesorObj && idAsesor !== State.currentUser?.id) {
+    DB.addNotificacion({
+      id_usuario_dest: idAsesor,
+      tipo: 'Nuevo_Candidato',
+      titulo: '🎯 Nuevo Candidato Asignado',
+      mensaje: `${autor} aprobó a ${c.nombre} (${especialidad} · ${c.pais}, ${c.puntaje_elegibilidad ?? 0} pts) y te lo asignó. Siguiente paso: llamada de primer contacto.`
+    });
+  }
 
   // Correo real con el acceso (enlace para crear contraseña si la cuenta es nueva)
   const tieneCorreoReal = !candCorreo.startsWith('candidato_') || !candCorreo.endsWith('@jnpalabras.com');
@@ -6564,7 +6580,7 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
                 <span>•</span>
                 <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:10px;">ID: ${c.id.slice(0,8)}</span>
                 <span>•</span>
-                <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:10px;">👤 Asesor: <strong>${escapeHtml(c.nombre_asesor || 'Nelson Matthiessen')}</strong></span>
+                <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:10px;">👤 Asesor: <strong>${escapeHtml(c.nombre_asesor || 'Sin asignar')}</strong></span>
               </div>
             </div>
           </div>
@@ -7813,6 +7829,9 @@ function renderSuperLeads() {
   } else if (_superLeadsFilter === 'asignados') {
     lista = asignados;
   }
+  // Prioridad: mayor puntaje del test primero; a igual puntaje, la solicitud más reciente.
+  const _pts = c => (typeof c.puntaje_elegibilidad === 'number' ? c.puntaje_elegibilidad : parseInt(c.puntaje_elegibilidad, 10)) || 0;
+  lista = [...lista].sort((a, b) => (_pts(b) - _pts(a)) || (new Date(b.fecha_alta || 0) - new Date(a.fecha_alta || 0)));
 
   const coveragePercent = candidatos.length > 0 ? Math.round((asignados.length / candidatos.length) * 100) : 0;
 
@@ -7935,7 +7954,9 @@ function renderSuperLeads() {
                   </td>
                   <td>
                     <span style="font-size:0.875rem; font-weight:600; color:var(--slate-800);">${(c.especialidad && !c.especialidad.includes('Ver Test')) ? c.especialidad : (c.respuestas_elegibilidad?.profession || 'Salud')}</span>
-                    ${(c.estado_solicitud === 'Pendiente' || !c.aprobado_por) ? `
+                    ${c.estado_solicitud === 'No elegible' && !c.aprobado_por ? `
+                      <span class="badge" style="background:#f1f5f9; color:#475569; font-size:0.65rem; margin-left:4px; font-weight:700;" title="Puntaje por debajo de 20: revisar el caso">No elegible</span>
+                    ` : (c.estado_solicitud === 'Pendiente' || !c.aprobado_por) ? `
                       <span class="badge" style="background:#fef3c7; color:#92400e; font-size:0.65rem; margin-left:4px; font-weight:700;">Pendiente Aceptar</span>
                     ` : ''}
                   </td>
@@ -8619,7 +8640,7 @@ function renderCandRoadmap() {
   const docList = getCandidateDocumentsList(cand);
   const totalDocs = docList.length;
   const validadosDocs = docList.filter(d => !d.isPending && (d.badgeLabel === 'VALIDADO' || d.badgeLabel === 'CERTIFICADO' || d.badgeLabel === 'HOMOLOGADO' || d.badgeLabel === 'VALIDADO ZAV')).length;
-  const asesorNombre = cand.nombre_asesor || 'Nelson Matthiessen';
+  const asesorNombre = cand.nombre_asesor || 'Sin asignar';
 
   return `
     <div class="page-header" style="margin-bottom:20px;">
@@ -8778,7 +8799,7 @@ function renderCandDocumentos() {
   }
 
   const docList = getCandidateDocumentsList(cand);
-  const asesorNombre = cand.nombre_asesor || 'Nelson Matthiessen';
+  const asesorNombre = cand.nombre_asesor || 'Sin asignar';
 
   return `
     <div class="page-header" style="margin-bottom:20px;">
@@ -8942,7 +8963,7 @@ function renderCandOfertas() {
               Puesto: <strong style="color:#801020;">${escapeHtml(vacNom || 'Puesto Médico Especializado')}</strong>
             </div>
             <div style="font-size:0.8rem; color:#64748b; margin-top:6px;">
-              Asesor responsable de la vinculación: 👤 <strong>${escapeHtml(cand?.nombre_asesor || 'Nelson Matthiessen')}</strong>
+              Asesor responsable de la vinculación: 👤 <strong>${escapeHtml(cand?.nombre_asesor || 'Sin asignar')}</strong>
             </div>
           </div>
           <div style="text-align:right;">
@@ -11084,7 +11105,7 @@ function downloadTemplate()     { showToast('Descarga', 'Plantilla Excel disponi
 function renderSocioReferidos() {
   const socio = DB.getSocioByUsuario(State.currentUser.id) || DB.getSocios()[0];
   const referidos = DB.getCandidatosBySocio(State.currentUser.id);
-  const stageWidth = { 'Lead Nuevo':12, '1er contacto, reclutamiento':25, 'Suficiencia del idioma':37, 'Entrevista Laboral y firma del contrato':50, 'Procesamiento de visa':62, 'Fase Pre viaje':75, 'En Destino':87, 'Inserción exitosa':100 };
+  const stageWidth = { 'Lead Nuevo':12, 'Primer contacto / Cualificado (Cold Lead)':12, '1er contacto, reclutamiento':25, 'Suficiencia del idioma':37, 'Entrevista Laboral y firma del contrato':50, 'Procesamiento de visa':62, 'Fase Pre viaje':75, 'En Destino':87, 'Inserción exitosa':100 };
 
   return `
     <div class="page-header">
@@ -11542,7 +11563,7 @@ function showApplicationResult() {
           Uno de nuestros asesores se pondrá en contacto contigo en menos de 24 horas hábiles.
         </div>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap; margin-top:24px;">
-          <button class="btn btn-primary btn-lg" style="width:100%;" onclick="closeApplicationOffcanvas(); openModal('modal-registro-candidato');">✅ Completar Mi Registro</button>
+          <button class="btn btn-primary btn-lg" style="width:100%;" onclick="closeApplicationOffcanvas(); abrirRegistroCandidato(true);">✅ Completar Mi Registro</button>
         </div>
       </div>
     `;
@@ -11555,15 +11576,28 @@ function showApplicationResult() {
           <div style="background:#f1f5f9; padding:16px; border-radius:8px; display:inline-block; margin-bottom:16px;">
             <strong style="color:var(--slate-900); font-size:1.25rem;">Puntaje de Perfil: ${totalScore}</strong>
           </div><br>
-          No te preocupes si no alcanzaste el puntaje ideal. Contáctanos directamente y analizaremos tu caso particular.
+          No te preocupes si no alcanzaste el puntaje ideal. Envía tu perfil y nuestro equipo analizará tu caso particular.
         </div>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap; margin-top:24px;">
-          <button class="btn btn-primary btn-lg" style="width:100%;" onclick="closeApplicationOffcanvas(); scrollToSection('contact');">📧 Contactar Asesor</button>
+          <button class="btn btn-primary btn-lg" style="width:100%;" onclick="closeApplicationOffcanvas(); abrirRegistroCandidato(false);">📨 Enviar mi perfil para revisión</button>
+          <button class="btn btn-outline" style="width:100%;" onclick="closeApplicationOffcanvas(); scrollToSection('contact');">📧 Contactar Asesor</button>
         </div>
       </div>
     `;
   }
 }
+
+// Abre el formulario final de registro; el texto cambia si el puntaje no llega al mínimo.
+function abrirRegistroCandidato(elegible) {
+  const txt = $('reg-banner-text');
+  if (txt) {
+    txt.textContent = elegible
+      ? '¡Tu perfil cumple los criterios! Completa tus datos para que nuestro asesor te contacte.'
+      : 'Completa tus datos y nuestro equipo revisará tu caso personalmente.';
+  }
+  openModal('modal-registro-candidato');
+}
+window.abrirRegistroCandidato = abrirRegistroCandidato;
 
 // Ensure the new functions are available globally if index.html calls them
 window.openApplicationOffcanvas = openApplicationOffcanvas;
@@ -11707,7 +11741,7 @@ async function submitRegistration(e) {
       telefono: telefono || 'No proporcionado',
       pais,
       ciudad: pais,
-      edad: edad || State.appAnswersLabels?.age || '28',
+      edad: edad || State.appAnswersLabels?.age || 'No indicada',
       comentarios: comentarios || 'Sin comentarios adicionales'
     },
     preguntas_test: [
@@ -11730,7 +11764,8 @@ async function submitRegistration(e) {
     especialidad: professionText, 
     subespecialidad: professionText,
     nivel_aleman: cleanGerman, 
-    estado_solicitud: 'Pendiente', // Solicitud pendiente de aceptación por el asesor
+    // Por debajo del mínimo (20 pts) se registra igualmente, marcada como 'No elegible'.
+    estado_solicitud: totalScore >= 20 ? 'Pendiente' : 'No elegible',
     estado_proceso: 'Primer contacto / Cualificado (Cold Lead)', 
     estado_homologacion: 'Pendiente', 
     foto: getInitials(nombre), 
@@ -11738,7 +11773,8 @@ async function submitRegistration(e) {
     correo,
     notas_internas: comentarios ? `[Aplicación Web] Comentarios del candidato: ${comentarios}` : '[Aplicación Web] Solicitud completada. Pendiente llamada de 1er contacto.',
     telefono,
-    edad: edad || (State.appAnswersLabels?.age ? parseInt(State.appAnswersLabels.age, 10) : 28),
+    // Solo se guarda la edad exacta si la escribió; el rango del test queda en respuestas_elegibilidad.age
+    edad: edad ? parseInt(edad, 10) : null,
     puntaje_elegibilidad: totalScore,
     respuestas_elegibilidad: { 
       ...(State.appAnswersLabels || State.appAnswers),
@@ -12016,6 +12052,15 @@ function openCandidateDocumentViewer(candId, docId) {
         </div>
       `;
     }
+  } else if (!doc.tamano) {
+    // Documento requerido que el candidato aún no ha subido: no se muestra ninguna vista simulada.
+    docContentHtml = `
+      <div style="padding:48px 24px;text-align:center;background:#f8fafc;color:#475569;">
+        <div style="font-size:2.5rem;margin-bottom:12px;">📄</div>
+        <div style="font-weight:800;font-size:1.05rem;color:#0f172a;margin-bottom:6px;">${escapeHtml(doc.nombre)}</div>
+        <div style="font-size:0.9rem;">Este documento todavía no se ha subido.</div>
+      </div>
+    `;
   } else {
     const docNameLower = (doc.nombre || '').toLowerCase();
     const docCatLower = (doc.categoria || '').toLowerCase();
