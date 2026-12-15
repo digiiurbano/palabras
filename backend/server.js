@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const DB = require('./database.js');
 const { isPostgresConfigured, query } = require('./db/pool');
+const { STAFF_ROLES, createToken, readAuth, requireAuth, requireRole, hasRole } = require('./auth');
 
 const app = express();
 
@@ -46,6 +47,19 @@ function sanitizeState(data) {
   return { ...data, usuarios: data.usuarios.map(sanitizeUser) };
 }
 
+// Lo único que la web pública (sin sesión) necesita del estado completo.
+function publicState(data) {
+  const d = data || {};
+  return {
+    _public: true,
+    vacantes: d.vacantes || [],
+    kanban_columns: d.kanban_columns || [],
+    doc_categorias: d.doc_categorias || []
+  };
+}
+
+app.use(readAuth);
+
 // Endpoint de estado del sistema y BD con Heartbeat a PostgreSQL
 app.get('/api/health', async (req, res) => {
   const pgActive = isPostgresConfigured();
@@ -74,7 +88,8 @@ app.post('/api/auth/login', async (req, res) => {
     const { correo, contrasena } = req.body;
     const usuario = await DB.findUsuario(correo, contrasena);
     if (usuario) {
-      res.json(sanitizeUser(usuario));
+      if (usuario.activo === false) return res.status(403).json({ error: 'Usuario desactivado' });
+      res.json({ ...sanitizeUser(usuario), token: createToken(usuario) });
     } else {
       res.status(401).json({ error: 'Credenciales inválidas' });
     }
@@ -84,7 +99,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-app.get('/api/users', async (req, res) => {
+app.get('/api/users', requireAuth, async (req, res) => {
   try {
     const usuarios = await DB.getAllUsuariosAsync();
     res.json((usuarios || []).map(sanitizeUser));
@@ -94,7 +109,7 @@ app.get('/api/users', async (req, res) => {
   }
 });
 
-app.get('/api/users/:id', async (req, res) => {
+app.get('/api/users/:id', requireAuth, async (req, res) => {
   try {
     const usuario = await DB.findUsuarioById(req.params.id);
     if (usuario) res.json(sanitizeUser(usuario));
@@ -105,8 +120,13 @@ app.get('/api/users/:id', async (req, res) => {
   }
 });
 
-app.post('/api/users', async (req, res) => {
+app.post('/api/users', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
+    // Asesores y Super Asesores solo pueden crear cuentas de Candidato; el resto, solo Admin.
+    const rolesPedidos = Array.isArray(req.body.roles) ? req.body.roles : ['Candidato'];
+    if (!hasRole(req, 'Admin') && rolesPedidos.some(r => r !== 'Candidato')) {
+      return res.status(403).json({ error: 'Solo un Admin puede crear usuarios con ese rol' });
+    }
     const nuevoUsuario = await DB.createUsuarioAsync(req.body);
     res.status(201).json(sanitizeUser(nuevoUsuario));
   } catch (err) {
@@ -115,9 +135,20 @@ app.post('/api/users', async (req, res) => {
   }
 });
 
-app.put('/api/users/:id', async (req, res) => {
+app.put('/api/users/:id', requireAuth, async (req, res) => {
   try {
-    const editado = await DB.updateUsuarioAsync(req.params.id, req.body);
+    const esAdmin = hasRole(req, 'Admin');
+    const esPropio = req.params.id === req.auth.sub;
+    if (!esAdmin && !esPropio) {
+      return res.status(403).json({ error: 'Solo puedes editar tu propio perfil' });
+    }
+    const cambios = { ...req.body };
+    if (!esAdmin) {
+      // Un usuario no puede cambiarse sus propios roles ni reactivarse.
+      delete cambios.roles;
+      delete cambios.activo;
+    }
+    const editado = await DB.updateUsuarioAsync(req.params.id, cambios);
     if (editado) res.json(sanitizeUser(editado));
     else res.status(404).json({ error: 'Usuario no encontrado' });
   } catch (err) {
@@ -126,7 +157,7 @@ app.put('/api/users/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/users/:id', async (req, res) => {
+app.delete('/api/users/:id', requireRole('Admin'), async (req, res) => {
   try {
     const eliminado = await DB.deleteUsuarioAsync(req.params.id);
     if (eliminado) res.json({ success: true });
@@ -138,7 +169,7 @@ app.delete('/api/users/:id', async (req, res) => {
 });
 
 // Candidatos
-app.get('/api/candidatos', async (req, res) => {
+app.get('/api/candidatos', requireAuth, async (req, res) => {
   try {
     const { estado, id_socio } = req.query;
     let candidatos;
@@ -156,7 +187,7 @@ app.get('/api/candidatos', async (req, res) => {
   }
 });
 
-app.get('/api/candidatos/:id', async (req, res) => {
+app.get('/api/candidatos/:id', requireAuth, async (req, res) => {
   try {
     const candidato = await DB.getCandidatoByIdAsync(req.params.id);
     if (candidato) res.json(candidato);
@@ -167,9 +198,22 @@ app.get('/api/candidatos/:id', async (req, res) => {
   }
 });
 
+// Público: el formulario de aplicación de la web crea candidatos sin sesión.
 app.post('/api/candidatos', async (req, res) => {
   try {
-    const nuevo = await DB.createCandidatoAsync(req.body);
+    const datos = { ...req.body };
+    const anonimo = !req.auth;
+    if (anonimo) {
+      // Sin sesión no se puede asignar asesor, usuario, socio ni empresa, ni saltarse la revisión.
+      ['id', 'id_usuario', 'id_asesor', 'nombre_asesor', 'id_socio', 'id_empresa_asignada',
+       'empresa_asignada_nombre', 'id_vacante_asignada', 'aprobado_por', 'fecha_aprobacion'].forEach(k => delete datos[k]);
+      datos.estado_solicitud = 'Pendiente';
+      if (!datos.nombre || typeof datos.nombre !== 'string' || !datos.correo || typeof datos.correo !== 'string') {
+        return res.status(400).json({ error: 'Nombre y correo son obligatorios' });
+      }
+    }
+    const nuevo = await DB.createCandidatoAsync(datos);
+    if (anonimo && nuevo) await DB.notificarNuevaSolicitudAsync(nuevo).catch(e => console.warn('Aviso de notificación:', e.message));
     res.status(201).json(nuevo);
   } catch (err) {
     console.error('Error en POST /api/candidatos:', err.message);
@@ -177,7 +221,7 @@ app.post('/api/candidatos', async (req, res) => {
   }
 });
 
-app.put('/api/candidatos/:id', async (req, res) => {
+app.put('/api/candidatos/:id', requireAuth, async (req, res) => {
   try {
     const editado = await DB.updateCandidatoAsync(req.params.id, req.body);
     if (editado) res.json(editado);
@@ -188,7 +232,7 @@ app.put('/api/candidatos/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/candidatos/:id', async (req, res) => {
+app.delete('/api/candidatos/:id', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const eliminado = await DB.deleteCandidatoAsync(req.params.id);
     if (eliminado) res.json({ success: true });
@@ -200,7 +244,7 @@ app.delete('/api/candidatos/:id', async (req, res) => {
 });
 
 // Empresas / Clínicas (B2B)
-app.get('/api/empresas', async (req, res) => {
+app.get('/api/empresas', requireAuth, async (req, res) => {
   try {
     const empresas = await DB.getEmpresasAsync();
     res.json(empresas);
@@ -210,7 +254,7 @@ app.get('/api/empresas', async (req, res) => {
   }
 });
 
-app.get('/api/empresas/:id', async (req, res) => {
+app.get('/api/empresas/:id', requireAuth, async (req, res) => {
   try {
     const empresa = await DB.getEmpresaByIdAsync(req.params.id);
     if (empresa) res.json(empresa);
@@ -221,7 +265,7 @@ app.get('/api/empresas/:id', async (req, res) => {
   }
 });
 
-app.post('/api/empresas', async (req, res) => {
+app.post('/api/empresas', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const nueva = await DB.createEmpresaAsync(req.body);
     res.status(201).json(nueva);
@@ -231,7 +275,7 @@ app.post('/api/empresas', async (req, res) => {
   }
 });
 
-app.put('/api/empresas/:id', async (req, res) => {
+app.put('/api/empresas/:id', requireAuth, async (req, res) => {
   try {
     const editada = await DB.updateEmpresaAsync(req.params.id, req.body);
     if (editada) res.json(editada);
@@ -242,7 +286,7 @@ app.put('/api/empresas/:id', async (req, res) => {
   }
 });
 
-app.delete('/api/empresas/:id', async (req, res) => {
+app.delete('/api/empresas/:id', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const eliminada = await DB.deleteEmpresaAsync(req.params.id);
     if (eliminada) res.json({ success: true });
@@ -257,15 +301,19 @@ app.delete('/api/empresas/:id', async (req, res) => {
 app.get('/api/db', async (req, res) => {
   try {
     const data = await DB.getAsync();
-    res.json(sanitizeState(data));
+    res.json(req.auth ? sanitizeState(data) : publicState(data));
   } catch (err) {
     console.error('Error en GET /api/db:', err.message);
     res.status(500).json({ error: 'Error obteniendo estado de la base de datos' });
   }
 });
 
-app.post('/api/db', async (req, res) => {
+app.post('/api/db', requireAuth, async (req, res) => {
   try {
+    // Protección: nunca sobrescribir el estado completo con la versión pública reducida.
+    if (!req.body || typeof req.body !== 'object' || req.body._public || !Array.isArray(req.body.usuarios)) {
+      return res.status(400).json({ error: 'Estado incompleto: no se guarda' });
+    }
     await DB.saveAsync(req.body);
     res.json({ success: true });
   } catch (err) {
@@ -274,7 +322,7 @@ app.post('/api/db', async (req, res) => {
   }
 });
 
-app.post('/api/reset', async (req, res) => {
+app.post('/api/reset', requireRole('Admin'), async (req, res) => {
   try {
     await DB.resetAsync();
     res.json({ success: true });
@@ -288,6 +336,17 @@ app.post('/api/reset', async (req, res) => {
 app.post('/api/translate', async (req, res) => {
   try {
     const { text, texts, targetLang = 'de', sourceLang = 'auto' } = req.body;
+    // Público (lo usa la web sin sesión): limitar tamaño para evitar abusos.
+    const LANG = /^(auto|[a-z]{2}(-[A-Za-z]{2})?)$/;
+    if (!LANG.test(targetLang) || !LANG.test(sourceLang)) {
+      return res.status(400).json({ error: 'Idioma no válido' });
+    }
+    if (Array.isArray(texts) && (texts.length > 100 || texts.some(t => typeof t === 'string' && t.length > 2000))) {
+      return res.status(413).json({ error: 'Demasiado texto para traducir' });
+    }
+    if (typeof text === 'string' && text.length > 5000) {
+      return res.status(413).json({ error: 'Demasiado texto para traducir' });
+    }
 
     const translateSingle = async (str, tl, sl) => {
       if (!str || typeof str !== 'string' || !str.trim()) return str;

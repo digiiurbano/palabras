@@ -24,6 +24,44 @@ if (typeof window !== 'undefined') {
 }
 const API_URL = apiUrl;
 
+// ── AUTENTICACIÓN: añade el token de sesión a todas las llamadas al backend ──
+const SESSION_KEY = 'jnpalabras_session';
+function getAuthToken() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    return s && s.token ? s.token : null;
+  } catch (e) { return null; }
+}
+(function instalarFetchConToken() {
+  if (typeof window === 'undefined' || !window.fetch) return;
+  const nativeFetch = window.fetch.bind(window);
+  let cerrandoSesion = false;
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!API_URL || !url.startsWith(API_URL)) return nativeFetch(input, init);
+
+    const token = getAuthToken();
+    const headers = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
+    if (token && !headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + token);
+    const res = await nativeFetch(input, { ...init, headers });
+
+    // Sesión caducada o inválida: cerrar sesión y volver al login.
+    if (res.status === 401 && token && !url.includes('/api/auth/login') && !cerrandoSesion) {
+      cerrandoSesion = true;
+      try {
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem('jnp_local_db_v2');
+        localStorage.removeItem('jnp_current_view');
+        localStorage.removeItem('jnp_current_sidebar');
+      } catch (e) { }
+      alert('Tu sesión ha caducado. Por favor, inicia sesión de nuevo.');
+      window.location.hash = '#login';
+      window.location.reload();
+    }
+    return res;
+  };
+})();
+
 
 const OFFICIAL_USERS = [
   {
@@ -193,7 +231,8 @@ const DB = {
       localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(data));
     } catch (e) { }
 
-    if (API_URL) {
+    // Sin sesión, o con el estado público reducido, nunca se sobrescribe el servidor.
+    if (API_URL && getAuthToken() && !data._public) {
       fetch(`${API_URL}/api/db`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -374,21 +413,30 @@ const DB = {
   // ── SESIÓN ────────────────────────────────────────────────────
   getSession() {
     try {
-      const stored = localStorage.getItem('jnpalabras_session');
-      return stored ? JSON.parse(stored) : null;
+      const stored = localStorage.getItem(SESSION_KEY);
+      const session = stored ? JSON.parse(stored) : null;
+      // Sesiones guardadas antes de los tokens: obligan a iniciar sesión de nuevo.
+      if (session && !session.token) {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return session;
     } catch (e) { return null; }
   },
 
   setSession(usuario) {
     try {
-      localStorage.setItem('jnpalabras_session', JSON.stringify(usuario));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(usuario));
     } catch (e) { }
   },
 
   clearSession() {
     try {
-      localStorage.removeItem('jnpalabras_session');
+      localStorage.removeItem(SESSION_KEY);
+      // No dejar datos de candidatos en el navegador al cerrar sesión (equipos compartidos).
+      localStorage.removeItem(DB_STORAGE_KEY);
     } catch (e) { }
+    this.data = null;
   },
 
   // ── CANDIDATOS ────────────────────────────────────────────────

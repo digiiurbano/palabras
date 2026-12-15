@@ -849,6 +849,32 @@ const DB = {
     return cvData;
   },
 
+  // Avisa a Asesores y Super Asesores de una solicitud enviada desde la web pública.
+  async notificarNuevaSolicitudAsync(cand) {
+    const usuarios = await this.getAllUsuariosAsync();
+    const parseRoles = r => Array.isArray(r) ? r : (typeof r === 'string' ? (() => { try { return JSON.parse(r); } catch (e) { return [r]; } })() : []);
+    const destinatarios = (usuarios || []).filter(u => parseRoles(u.roles).some(r => r === 'Asesor' || r === 'Super Asesor'));
+    if (!destinatarios.length) return;
+    const db = this.get();
+    if (!Array.isArray(db.notificaciones)) db.notificaciones = [];
+    const nombre = cand.nombre || cand.nombre_completo || 'Nuevo candidato';
+    const pais = cand.pais || cand.pais_origen || '';
+    const especialidad = cand.especialidad || cand.especialidad_medica || '';
+    const ahora = new Date().toISOString();
+    destinatarios.forEach((u, i) => {
+      db.notificaciones.push({
+        id: `notif-${Date.now()}-${i}`,
+        id_usuario_dest: u.id,
+        tipo: 'Nuevo_Candidato',
+        titulo: '📥 Nueva Solicitud de Aplicación Recibida',
+        mensaje: `${nombre}${pais || especialidad ? ` (${[pais, especialidad].filter(Boolean).join(', ')})` : ''} completó la aplicación web. Pendiente llamada de 1er contacto y aceptación de solicitud.`,
+        leida: false,
+        fecha: ahora
+      });
+    });
+    this.save(db);
+  },
+
   async createCandidatoAsync(data) {
     if (isPostgresConfigured()) {
       try {

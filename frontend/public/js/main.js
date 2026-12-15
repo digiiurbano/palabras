@@ -326,6 +326,8 @@ async function handleLogin(e) {
         localStorage.removeItem('jnp_current_sidebar');
       } catch(e) {}
       DB.setSession(user);
+      // Con sesión ya se puede cargar el estado completo (antes solo había datos públicos).
+      await DB.init(true);
       showToast('Bienvenido/a', `¡Hola ${user.nombre.split(' ')[0]}! Has iniciado sesión como ${State.activeRole}.`, 'success');
       showApp();
     } else {
@@ -371,6 +373,7 @@ function handleLogout() {
     if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
   } catch(e) {}
   DB.clearSession();
+  DB.init(true).catch(() => {});
   showPublic();
   showToast('Sesión cerrada', 'Has cerrado sesión exitosamente.', 'info');
 }
@@ -11763,8 +11766,8 @@ async function submitRegistration(e) {
     detalles_aplicacion: detallesAplicacion
   });
 
-  // Notificar a los Asesores y Super Asesores del nuevo lead recibido
-  const asesores = DB.getUsuarios().filter(u => (u.roles || []).includes('Super Asesor') || (u.roles || []).includes('Asesor'));
+  // Con sesión se notifica desde aquí; sin sesión (web pública) lo hace el servidor.
+  const asesores = !DB.getSession() ? [] : DB.getUsuarios().filter(u => (u.roles || []).includes('Super Asesor') || (u.roles || []).includes('Asesor'));
   asesores.forEach(sa => {
     DB.addNotificacion({
       id_usuario_dest: sa.id,

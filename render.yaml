@@ -19,5 +19,8 @@ services:
       # Dominio(s) del frontend permitidos por CORS, separados por comas (ej: https://jnpalabras.vercel.app)
       - key: FRONTEND_URL
         sync: false
+      # Clave para firmar las sesiones de la API (Render la genera automáticamente)
+      - key: AUTH_SECRET
+        generateValue: true
 
 
