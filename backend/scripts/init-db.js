@@ -25,6 +25,13 @@ async function initializeDatabase() {
     await query(sqlScript);
     console.log('✅ Esquema y tablas ejecutadas exitosamente.');
 
+    // Migraciones idempotentes (tablas por registro: notas, notificaciones, colecciones).
+    const migDir = path.join(__dirname, '../db/migrations');
+    for (const f of fs.readdirSync(migDir).filter(f => f.endsWith('.sql')).sort()) {
+      console.log(`⚡ Aplicando migración ${f}...`);
+      await query(fs.readFileSync(path.join(migDir, f), 'utf-8'));
+    }
+
     // Verificar las tablas creadas
     const res = await query(`
       SELECT table_name 

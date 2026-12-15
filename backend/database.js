@@ -6,9 +6,10 @@
 const { isPostgresConfigured, query } = require('./db/pool');
 const fs = require('fs');
 const path = require('path');
+const store = require('./store');
 
 let memoryDB = null;
-const dbFilePath = path.join(__dirname, 'db', 'data.json');
+const dbFilePath = process.env.DATA_FILE || path.join(__dirname, 'db', 'data.json');
 
 const IS_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_USER_MAP = {
@@ -818,24 +819,21 @@ const DB = {
     const parseRoles = r => Array.isArray(r) ? r : (typeof r === 'string' ? (() => { try { return JSON.parse(r); } catch (e) { return [r]; } })() : []);
     const destinatarios = (usuarios || []).filter(u => parseRoles(u.roles).some(r => r === 'Asesor' || r === 'Super Asesor'));
     if (!destinatarios.length) return;
-    const db = this.get();
-    if (!Array.isArray(db.notificaciones)) db.notificaciones = [];
     const nombre = cand.nombre || cand.nombre_completo || 'Nuevo candidato';
     const pais = cand.pais || cand.pais_origen || '';
     const especialidad = cand.especialidad || cand.especialidad_medica || '';
     const ahora = new Date().toISOString();
-    destinatarios.forEach((u, i) => {
-      db.notificaciones.push({
-        id: `notif-${Date.now()}-${i}`,
+    await store.asegurarEsquema();
+    for (const u of destinatarios) {
+      await store.notificaciones.insert({
         id_usuario_dest: u.id,
         tipo: 'Nuevo_Candidato',
         titulo: '📥 Nueva Solicitud de Aplicación Recibida',
         mensaje: `${nombre}${pais || especialidad ? ` (${[pais, especialidad].filter(Boolean).join(', ')})` : ''} completó la aplicación web. Pendiente llamada de 1er contacto y aceptación de solicitud.`,
         leida: false,
         fecha: ahora
-      });
-    });
-    this.save(db);
+      }, null);
+    }
   },
 
   async createCandidatoAsync(data) {
@@ -1098,17 +1096,12 @@ const DB = {
     if (!db) this.save(d);
   },
 
-  addNotificacion(data, db = null) {
-    const d = db || this.get();
-    if (!Array.isArray(d.notificaciones)) d.notificaciones = [];
-    const nueva = {
-      ...data,
-      id: 'notif-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-      leida: false,
-      fecha: new Date().toISOString()
-    };
-    d.notificaciones.push(nueva);
-    if (!db) this.save(d);
+  // Las notificaciones viven en el almacén por registro (app_notificaciones), no en data.json.
+  addNotificacion(data) {
+    if (!data || !data.id_usuario_dest) return;
+    store.asegurarEsquema()
+      .then(() => store.notificaciones.insert({ ...data, leida: false, fecha: new Date().toISOString() }, null))
+      .catch(err => console.warn('⚠️ No se pudo guardar la notificación:', err.message));
   },
 
   marcarTodasLeidas(id_usuario) {

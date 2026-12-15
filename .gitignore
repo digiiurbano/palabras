@@ -33,5 +33,7 @@ Thumbs.db
 
 # Datos personales / de clientes (RGPD): nunca versionar
 backend/db/data.json
+backend/db/registros.json
+backend/db/*.tmp
 *.xlsx
 .claude/launch.json

@@ -51,6 +51,7 @@ function getAuthToken() {
       try {
         localStorage.removeItem(SESSION_KEY);
         localStorage.removeItem('jnp_local_db_v2');
+        localStorage.removeItem('jnp_sync_v1');
         localStorage.removeItem('jnp_current_view');
         localStorage.removeItem('jnp_current_sidebar');
       } catch (e) { }
@@ -83,6 +84,40 @@ const OFFICIAL_USERS = [
 
 const DB_STORAGE_KEY = 'jnp_local_db_v2';
 
+// ── GUARDADO POR REGISTRO ───────────────────────────────────────
+// Estas colecciones ya no viajan dentro del estado completo (POST /api/db): cada registro
+// nuevo, editado o borrado se envía a su endpoint con su número de versión, así que dos
+// personas trabajando a la vez no se pisan. Ver backend/routes/registros.js.
+const SYNC_KEY = 'jnp_sync_v1';
+const SYNC_COLLECTIONS = ['notas', 'notificaciones', 'documentos', 'grupos', 'inscripciones',
+  'calificaciones', 'materiales', 'matchings', 'entrevistas', 'socios', 'comisiones'];
+const STAFF_LECTORES_NOTAS = ['Admin', 'Super Asesor', 'Asesor', 'Profesor'];
+const MIGRAR_NOTIFS_DIAS = 30;
+
+function getSessionUser() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
+}
+function syncRecordUrl(col, id) {
+  const eid = encodeURIComponent(id);
+  if (col === 'notas') return id ? `${API_URL}/api/notas/${eid}` : `${API_URL}/api/notas`;
+  if (col === 'notificaciones') return id ? `${API_URL}/api/notificaciones/${eid}` : `${API_URL}/api/notificaciones`;
+  return `${API_URL}/api/colecciones/${col}/${eid}`;
+}
+function sinMeta(r) {
+  const { version, creado_por, actualizado_en, ...rest } = r || {};
+  return JSON.stringify(rest);
+}
+async function syncFetch(url, method, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let json = null;
+  try { json = await res.json(); } catch (e) { }
+  return { status: res.status, ok: res.ok, json };
+}
+
 const DB = {
   data: null,
 
@@ -111,6 +146,11 @@ const DB = {
     }
 
     if (API_URL) {
+      // Antes de recargar, enviar lo que quede pendiente para no perderlo.
+      if (this._snap && getAuthToken()) {
+        try { await this._sync(); } catch (e) { }
+      }
+      const localAntes = this.data;
       try {
         const res = await fetch(`${API_URL}/api/db?t=${Date.now()}`);
         if (res.ok) {
@@ -165,6 +205,10 @@ const DB = {
               notas: finalNotas
             };
 
+            if (!remote._public && getAuthToken()) {
+              this._reconciliar(remote, localAntes);
+            }
+
             try {
               localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(this.data));
             } catch (e) { }
@@ -201,13 +245,138 @@ const DB = {
       localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(data));
     } catch (e) { }
 
-    // Sin sesión, o con el estado público reducido, nunca se sobrescribe el servidor.
-    if (API_URL && getAuthToken() && !data._public) {
-      fetch(`${API_URL}/api/db`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      }).catch(() => console.warn("Modo offline: cambio guardado localmente"));
+    // Ya no se envía el estado completo: solo los registros que cambiaron (ver _sync).
+    // Sin sesión, o con el estado público reducido, nunca se escribe en el servidor.
+    if (API_URL && getAuthToken() && !data._public && this._snap) {
+      clearTimeout(this._syncTimer);
+      this._syncTimer = setTimeout(() => {
+        this._sync().catch(e => console.warn('Modo offline: cambio guardado localmente', e));
+      }, 150);
+    }
+  },
+
+  // Tras cargar del servidor: el servidor manda; lo local que nunca llegó a subirse se conserva
+  // para enviarlo (así se recuperan notas guardadas solo en este navegador).
+  _reconciliar(remote, localAntes) {
+    const user = getSessionUser() || {};
+    const roles = Array.isArray(user.roles) ? user.roles : [];
+    let conocidos = {};
+    try {
+      const st = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+      if (st && st.usuario === user.id) conocidos = st.ids || {};
+    } catch (e) { }
+    const limiteNotifs = Date.now() - MIGRAR_NOTIFS_DIAS * 864e5;
+    this._snap = {};
+    SYNC_COLLECTIONS.forEach(col => {
+      const remotos = (Array.isArray(remote[col]) ? remote[col] : []).filter(r => r && r.id);
+      const idsRemotos = new Set(remotos.map(r => r.id));
+      const yaSubidos = new Set(conocidos[col] || []);
+      const pendientes = ((localAntes && Array.isArray(localAntes[col])) ? localAntes[col] : []).filter(r => {
+        if (!r || !r.id || idsRemotos.has(r.id) || yaSubidos.has(r.id)) return false; // ya subido o borrado por otro
+        if (col === 'notas' && !roles.some(x => STAFF_LECTORES_NOTAS.includes(x))) return r.autor === user.nombre;
+        if (col === 'notificaciones') return r.id_usuario_dest === user.id || new Date(r.fecha).getTime() > limiteNotifs;
+        return true;
+      });
+      const snap = {};
+      remotos.forEach(r => { snap[r.id] = JSON.parse(JSON.stringify(r)); });
+      this._snap[col] = snap;
+      let lista = [...remotos, ...pendientes];
+      if (col === 'notas') lista = lista.filter(n => !this.data.notas || this.data.notas.some(x => x.id === n.id) || pendientes.includes(n));
+      this.data[col] = lista;
+    });
+    this._guardarConocidos();
+    if (SYNC_COLLECTIONS.some(c => this.data[c].some(r => !this._snap[c][r.id]))) {
+      setTimeout(() => this._sync().catch(() => { }), 0);
+    }
+  },
+
+  _guardarConocidos() {
+    const user = getSessionUser() || {};
+    const ids = {};
+    SYNC_COLLECTIONS.forEach(c => { ids[c] = Object.keys((this._snap || {})[c] || {}); });
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify({ usuario: user.id, ids })); } catch (e) { }
+  },
+
+  // Envía al servidor solo los registros creados, editados o borrados desde la última sincronización.
+  async _sync() {
+    if (!this._snap || !this.data || !API_URL || !getAuthToken()) return;
+    if (this._syncEnCurso) { this._syncOtraVez = true; return this._syncEnCurso; }
+    this._syncEnCurso = (async () => {
+      do {
+        this._syncOtraVez = false;
+        for (const col of SYNC_COLLECTIONS) await this._syncColeccion(col);
+      } while (this._syncOtraVez);
+      this._guardarConocidos();
+      try { localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(this.data)); } catch (e) { }
+    })();
+    try { await this._syncEnCurso; } finally { this._syncEnCurso = null; }
+  },
+
+  async _syncColeccion(col) {
+    const user = getSessionUser() || {};
+    const snap = this._snap[col] || (this._snap[col] = {});
+    if (!Array.isArray(this.data[col])) this.data[col] = [];
+    const lista = this.data[col];
+    const reemplazar = (id, nuevo) => {
+      const arr = this.data[col];
+      const i = arr.findIndex(r => r && r.id === id);
+      if (nuevo) { if (i !== -1) arr[i] = nuevo; else arr.push(nuevo); } else if (i !== -1) arr.splice(i, 1);
+    };
+    const enLista = new Set();
+
+    for (const rec of [...lista]) {
+      if (!rec || !rec.id) continue;
+      enLista.add(rec.id);
+      const previo = snap[rec.id];
+      let r;
+      try {
+        if (!previo) {
+          // Alta
+          if (col === 'notificaciones') {
+            r = await syncFetch(syncRecordUrl(col), 'POST', rec);
+            if (r.ok && r.json && r.json.id_usuario_dest !== user.id) { reemplazar(rec.id, null); continue; } // ya entregada
+            if (r.ok && rec.leida && r.json) r = await syncFetch(syncRecordUrl(col, rec.id), 'PATCH', { leida: true });
+          } else if (col === 'notas') {
+            r = await syncFetch(syncRecordUrl(col), 'POST', rec);
+          } else {
+            r = await syncFetch(syncRecordUrl(col, rec.id), 'PUT', rec);
+          }
+        } else if (sinMeta(rec) !== sinMeta(previo)) {
+          // Edición, con la versión que teníamos: el servidor rechaza (409) si otro la cambió.
+          if (col === 'notificaciones') {
+            if (Boolean(rec.leida) === Boolean(previo.leida)) { reemplazar(rec.id, JSON.parse(JSON.stringify(previo))); continue; }
+            r = await syncFetch(syncRecordUrl(col, rec.id), 'PATCH', { leida: Boolean(rec.leida) });
+          } else {
+            r = await syncFetch(syncRecordUrl(col, rec.id), 'PUT', { ...rec, version: previo.version });
+          }
+        } else continue;
+      } catch (e) {
+        continue; // sin conexión: se reintenta en el próximo guardado
+      }
+      if (r.ok && r.json && r.json.id) {
+        snap[rec.id] = JSON.parse(JSON.stringify(r.json));
+        reemplazar(rec.id, r.json);
+      } else if (r.status === 409 && r.json && r.json.actual) {
+        console.warn(`⚠️ ${col}/${rec.id} fue modificado por otra persona: se muestra su versión.`);
+        snap[rec.id] = JSON.parse(JSON.stringify(r.json.actual));
+        reemplazar(rec.id, r.json.actual);
+      } else if (r.status === 403 || r.status === 404) {
+        if (previo && r.status === 403) reemplazar(rec.id, JSON.parse(JSON.stringify(previo)));
+        else if (r.status === 404 && previo) { delete snap[rec.id]; reemplazar(rec.id, null); }
+        else reemplazar(rec.id, null);
+        console.warn(`⚠️ ${col}/${rec.id}: el servidor rechazó el cambio (${r.status}).`);
+      }
+      // 5xx u otros: se deja pendiente para reintentar.
+    }
+
+    // Bajas
+    for (const id of Object.keys(snap)) {
+      if (enLista.has(id)) continue;
+      try {
+        const r = await syncFetch(syncRecordUrl(col, id), 'DELETE');
+        if (r.ok || r.status === 404) delete snap[id];
+        else if (r.status === 403) { reemplazar(id, JSON.parse(JSON.stringify(snap[id]))); console.warn(`⚠️ ${col}/${id}: sin permiso para borrar.`); }
+      } catch (e) { }
     }
   },
 
@@ -434,8 +603,10 @@ const DB = {
       localStorage.removeItem(SESSION_KEY);
       // No dejar datos de candidatos en el navegador al cerrar sesión (equipos compartidos).
       localStorage.removeItem(DB_STORAGE_KEY);
+      localStorage.removeItem(SYNC_KEY);
     } catch (e) { }
     this.data = null;
+    this._snap = null;
   },
 
   // ── CANDIDATOS ────────────────────────────────────────────────

@@ -5,6 +5,8 @@ const DB = require('./database.js');
 const { isPostgresConfigured, query } = require('./db/pool');
 const { STAFF_ROLES, createToken, createPasswordToken, verifyPasswordToken, huellaContrasena, readAuth, requireAuth, requireRole, hasRole } = require('./auth');
 const Email = require('./email');
+const store = require('./store');
+const { router: registrosRouter, estadoPorRegistro } = require('./routes/registros');
 
 const app = express();
 // Render pone un proxy delante: así req.ip es la IP real del visitante.
@@ -57,7 +59,9 @@ const corsOptions = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
 };
 app.use(cors(corsOptions));
-app.use(express.json());
+// Límite por defecto (100 KB). Los documentos (archivo en base64) usan su propio límite en routes/registros.js.
+const jsonPorDefecto = express.json();
+app.use((req, res, next) => (req.path.startsWith('/api/colecciones/documentos/') ? next() : jsonPorDefecto(req, res, next)));
 
 // Nunca devolver contraseñas ni hashes al cliente.
 function sanitizeUser(u) {
@@ -82,6 +86,9 @@ function publicState(data) {
 }
 
 app.use(readAuth);
+
+// Notas, notificaciones y demás colecciones: un endpoint por entidad, guardado por registro.
+app.use('/api', registrosRouter);
 
 // Endpoint de estado del sistema y BD con Heartbeat a PostgreSQL
 app.get('/api/health', async (req, res) => {
@@ -331,7 +338,13 @@ app.put('/api/candidatos/:id', requireAuth, async (req, res) => {
 app.delete('/api/candidatos/:id', requireRole(...STAFF_ROLES), async (req, res) => {
   try {
     const eliminado = await DB.deleteCandidatoAsync(req.params.id);
-    if (eliminado) res.json({ success: true });
+    if (eliminado) {
+      await store.asegurarEsquema();
+      await store.notas.removeWhere({ id_candidato: req.params.id });
+      const docs = (await store.colecciones.documentos.list()).filter(d => d.id_candidato === req.params.id);
+      for (const d of docs) await store.colecciones.documentos.remove(d.id);
+      res.json({ success: true });
+    }
     else res.status(404).json({ error: 'Candidato no encontrado' });
   } catch (err) {
     console.error('Error en DELETE /api/candidatos/:id:', err.message);
@@ -397,7 +410,9 @@ app.delete('/api/empresas/:id', requireRole(...STAFF_ROLES), async (req, res) =>
 app.get('/api/db', async (req, res) => {
   try {
     const data = await DB.getAsync();
-    res.json(req.auth ? sanitizeState(data) : publicState(data));
+    if (!req.auth) return res.json(publicState(data));
+    // Notas, notificaciones y colecciones salen del almacén por registro (filtradas por usuario).
+    res.json({ ...sanitizeState(data), ...(await estadoPorRegistro(req)) });
   } catch (err) {
     console.error('Error en GET /api/db:', err.message);
     res.status(500).json({ error: 'Error obteniendo estado de la base de datos' });
@@ -410,8 +425,13 @@ app.post('/api/db', requireAuth, async (req, res) => {
     if (!req.body || typeof req.body !== 'object' || req.body._public || !Array.isArray(req.body.usuarios)) {
       return res.status(400).json({ error: 'Estado incompleto: no se guarda' });
     }
-    await DB.saveAsync(req.body);
-    res.json({ success: true });
+    // Retrocompatibilidad con clientes antiguos: nunca reemplaza el estado entero ni toca
+    // las colecciones que ya se guardan por registro (se fusiona solo el resto de claves).
+    const entrante = { ...req.body };
+    ['notas', 'notificaciones', ...store.COLECCIONES].forEach(k => delete entrante[k]);
+    const actual = DB.get();
+    await DB.saveAsync({ ...actual, ...entrante });
+    res.json({ success: true, aviso: 'Notas, notificaciones y colecciones se guardan ahora por registro' });
   } catch (err) {
     console.error('Error en POST /api/db:', err.message);
     res.status(500).json({ error: 'Error guardando estado' });
@@ -482,6 +502,10 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
+
+store.asegurarEsquema()
+  .then(() => isPostgresConfigured() && console.log('🗄️  Tablas por registro (app_notas, app_notificaciones, app_registros) listas'))
+  .catch(err => console.error('❌ No se pudieron crear las tablas por registro:', err.message));
 
 const server = app.listen(PORT, () => {
   const mode = isPostgresConfigured() ? '🐘 PostgreSQL' : '💾 In-Memory Fallback';
