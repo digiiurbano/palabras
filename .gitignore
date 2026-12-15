@@ -30,3 +30,7 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Datos personales / de clientes (RGPD): nunca versionar
+backend/db/data.json
+*.xlsx

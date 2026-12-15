@@ -36,7 +36,6 @@ const INITIAL_DATA = {
       "nombre": "Admin JN Palabras",
       "roles": ["Admin"],
       "correo": "admin@jnpalabras.com",
-      "contrasena": "JNPalabrasAdmin2026!",
       "avatar": "AJ",
       "activo": true,
       "fecha_creacion": "2024-01-15",
@@ -47,7 +46,6 @@ const INITIAL_DATA = {
       "nombre": "Jonathan Urbano",
       "roles": ["Super Asesor", "Asesor", "Profesor"],
       "correo": "jonathanpk97@gmail.com",
-      "contrasena": "JNPalabrasSuper2026!",
       "avatar": "JU",
       "activo": true,
       "fecha_creacion": "2026-09-28"
@@ -57,7 +55,6 @@ const INITIAL_DATA = {
       "nombre": "Jose Wiechens",
       "roles": ["Super Asesor", "Asesor", "Profesor"],
       "correo": "jose.wiechens@jnpalabras.com",
-      "contrasena": "JNPalabrasSuper2026!",
       "avatar": "JW",
       "activo": true,
       "fecha_creacion": "2026-09-29"
@@ -67,7 +64,6 @@ const INITIAL_DATA = {
       "nombre": "Mariana Vega (Super Asesora)",
       "roles": ["Super Asesor"],
       "correo": "superasesor@jnpalabras.com",
-      "contrasena": "JNPalabrasSuper2026!",
       "avatar": "MV",
       "activo": true,
       "fecha_creacion": "2024-02-01"
@@ -77,7 +73,6 @@ const INITIAL_DATA = {
       "nombre": "Carlos Martínez",
       "roles": ["Asesor"],
       "correo": "asesor@jnpalabras.com",
-      "contrasena": "JNPalabrasAsesor2026!",
       "avatar": "CM",
       "activo": true,
       "fecha_creacion": "2024-02-10"
@@ -87,7 +82,6 @@ const INITIAL_DATA = {
       "nombre": "Dra. Elena Weber",
       "roles": ["Profesor"],
       "correo": "profesor@jnpalabras.com",
-      "contrasena": "JNPalabrasProfesor2026!",
       "avatar": "EW",
       "activo": true,
       "fecha_creacion": "2024-02-20"
@@ -97,7 +91,6 @@ const INITIAL_DATA = {
       "nombre": "Dr. Javier Torres",
       "roles": ["Candidato"],
       "correo": "candidato@jnpalabras.com",
-      "contrasena": "JNPalabrasCandidato2026!",
       "avatar": "JT",
       "activo": true,
       "fecha_creacion": "2024-03-05"
@@ -107,7 +100,6 @@ const INITIAL_DATA = {
       "nombre": "Klinikum Stuttgart",
       "roles": ["Empresa"],
       "correo": "empresa@jnpalabras.com",
-      "contrasena": "JNPalabrasEmpresa2026!",
       "avatar": "KS",
       "activo": true,
       "fecha_creacion": "2024-01-20"
@@ -117,7 +109,6 @@ const INITIAL_DATA = {
       "nombre": "Laura Rodríguez (MediLink)",
       "roles": ["Socio"],
       "correo": "socio@jnpalabras.com",
-      "contrasena": "JNPalabrasSocio2026!",
       "avatar": "LR",
       "activo": true,
       "fecha_creacion": "2024-03-01"
@@ -300,6 +291,22 @@ const DB = {
   },
 
   async saveAsync(data) {
+    // El cliente ya no recibe contraseñas: conservar las que existan en data.json (modo local).
+    if (data && Array.isArray(data.usuarios) && memoryDB && Array.isArray(memoryDB.usuarios)) {
+      data.usuarios = data.usuarios.map(u => {
+        if (!u || u.contrasena) return u;
+        const prev = memoryDB.usuarios.find(p => p && (p.id === u.id || (p.correo && u.correo && p.correo.toLowerCase() === u.correo.toLowerCase())));
+        return prev && prev.contrasena ? { ...u, contrasena: prev.contrasena } : u;
+      });
+    }
+    // Con PostgreSQL las contraseñas viven hasheadas en la BD: no copiarlas a data.json.
+    if (isPostgresConfigured() && data && Array.isArray(data.usuarios)) {
+      data.usuarios = data.usuarios.map(u => {
+        if (!u || typeof u !== 'object') return u;
+        const { contrasena, ...rest } = u;
+        return rest;
+      });
+    }
     this.save(data);
   },
 
@@ -338,55 +345,42 @@ const DB = {
   async findUsuario(correo, contrasena) {
     const cleanEmail = (correo || '').trim().toLowerCase();
     const cleanPass = (contrasena || '').trim();
+    if (!cleanEmail || !cleanPass) return null;
 
     if (isPostgresConfigured()) {
-      try {
-        const res = await query(`
-          SELECT id, nombre, correo, roles, avatar_url AS avatar, activo 
-          FROM usuarios 
-          WHERE LOWER(correo) = $1 
-            AND (contrasena_hash = crypt($2, contrasena_hash) OR contrasena_hash = $2)
-          LIMIT 1;
-        `, [cleanEmail, cleanPass]);
-        if (res.rows.length > 0) {
-          return res.rows[0];
+      // Sin fallback: si PostgreSQL falla, el error se propaga (500) en vez de abrir el login en memoria.
+      const res = await query(`
+        SELECT id, nombre, correo, roles, avatar_url AS avatar, activo,
+               (contrasena_hash NOT LIKE '$2%') AS es_texto_plano,
+               CASE
+                 WHEN contrasena_hash LIKE '$2%' THEN contrasena_hash = crypt($2, contrasena_hash)
+                 ELSE contrasena_hash = $2
+               END AS valida
+        FROM usuarios
+        WHERE LOWER(correo) = $1
+        LIMIT 1;
+      `, [cleanEmail, cleanPass]);
+      const row = res.rows[0];
+      if (!row || !row.valida) return null;
+
+      // Migración transparente: si la contraseña estaba en texto plano, se guarda ya con bcrypt.
+      if (row.es_texto_plano) {
+        try {
+          await query(`UPDATE usuarios SET contrasena_hash = crypt($1, gen_salt('bf')) WHERE id = $2;`, [cleanPass, row.id]);
+        } catch (err) {
+          console.warn('⚠️ No se pudo migrar la contraseña a bcrypt:', err.message);
         }
-      } catch (err) {
-        console.warn('⚠️ Query error en PostgreSQL findUsuario, usando fallback in-memory:', err.message);
       }
+      const { valida, es_texto_plano, ...usuario } = row;
+      return usuario;
     }
 
-    // Fallback a usuarios en memoria y credenciales oficiales
-    const allUsers = [...(this.get().usuarios || []), ...INITIAL_DATA.usuarios];
-    return allUsers.find(u => {
-      if (!u.correo) return false;
-      const matchEmail = u.correo.trim().toLowerCase() === cleanEmail;
-      if (!matchEmail) return false;
-
-      // Passwords flexibles para Jonathan Urbano, Jose Wiechens y Admin
-      const validSuperPasses = [
-        'JNPalabrasSuper2026!',
-        'JNPalabras2026!',
-        'JNPalabrasAdmin2026!',
-        'Jonathan2026!',
-        'jonathan2026',
-        'jonathan',
-        'Jonathan',
-        'admin',
-        'admin123',
-        '123456',
-        'palabras',
-        'superasesor'
-      ];
-
-      if (cleanEmail === 'jonathanpk97@gmail.com' || cleanEmail === 'jose.wiechens@jnpalabras.com') {
-        return cleanPass === u.contrasena || validSuperPasses.includes(cleanPass) || validSuperPasses.map(p => p.toLowerCase()).includes(cleanPass.toLowerCase());
-      }
-      if (cleanEmail === 'admin@jnpalabras.com') {
-        return cleanPass === u.contrasena || cleanPass === 'JNPalabrasAdmin2026!' || cleanPass === 'JNPalabras2026!' || cleanPass === 'admin' || cleanPass === '123456';
-      }
-      return u.contrasena === cleanPass || (u.contrasena && u.contrasena.toLowerCase() === cleanPass.toLowerCase()) || INITIAL_DATA.usuarios.find(iu => iu.correo.toLowerCase() === cleanEmail)?.contrasena === cleanPass;
-    }) || null;
+    // Solo desarrollo local (sin PostgreSQL): coincidencia exacta contra db/data.json.
+    const usuario = (this.get().usuarios || []).find(u =>
+      u.correo && u.correo.trim().toLowerCase() === cleanEmail &&
+      typeof u.contrasena === 'string' && u.contrasena === cleanPass
+    );
+    return usuario || null;
   },
 
   async findUsuarioById(id) {
@@ -409,15 +403,16 @@ const DB = {
 
   async createUsuarioAsync(data) {
     const fallbackId = 'u-' + Date.now();
+    let newUser = null;
     if (isPostgresConfigured()) {
       try {
         const res = await query(`
           INSERT INTO usuarios (nombre, correo, contrasena_hash, roles, avatar_url, activo)
-          VALUES ($1, $2, crypt(COALESCE(NULLIF($3, ''), 'JNPalabras2026!'), gen_salt('bf')), $4, $5, true)
+          VALUES ($1, $2, crypt(COALESCE(NULLIF($3, ''), encode(gen_random_bytes(18), 'base64')), gen_salt('bf')), $4, $5, true)
           RETURNING id, nombre, correo, roles, avatar_url AS avatar, activo, fecha_creacion;
         `, [data.nombre, data.correo, data.contrasena, JSON.stringify(data.roles || ['Candidato']), data.avatar]);
         
-        const newUser = res.rows[0];
+        newUser = res.rows[0];
         
         if (data.empresa_data) {
           await query(`
@@ -463,7 +458,8 @@ const DB = {
       nombre: data.nombre || (newUser ? newUser.nombre : 'Usuario'),
       correo: (data.correo || (newUser ? newUser.correo : '')).toLowerCase().trim(),
       roles: data.roles || (newUser && newUser.roles ? (typeof newUser.roles === 'string' ? JSON.parse(newUser.roles) : newUser.roles) : ['Candidato']),
-      contrasena: data.contrasena || 'JNPalabras2026!',
+      // La contraseña solo se guarda en data.json en modo local; con PostgreSQL vive hasheada en la BD.
+      contrasena: isPostgresConfigured() ? undefined : (data.contrasena || undefined),
       avatar: data.avatar || (newUser ? newUser.avatar : 'U'),
       activo: true,
       fecha_creacion: newUser ? newUser.fecha_creacion : (data.fecha_creacion || new Date().toISOString())

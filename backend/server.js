@@ -6,15 +6,45 @@ const { isPostgresConfigured, query } = require('./db/pool');
 
 const app = express();
 
-// CORS: permite cualquier origen (dev, producción en Render, Vercel, vistas previas, etc.)
+// CORS: solo dominios conocidos. FRONTEND_URL admite varios separados por comas.
+const allowedOrigins = [
+  'https://jnpalabras.com',
+  'https://www.jnpalabras.com',
+  ...(process.env.FRONTEND_URL || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean)
+];
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+// Mientras FRONTEND_URL no esté configurada se aceptan dominios *.vercel.app para no cortar el servicio.
+const VERCEL_ORIGIN = /^https:\/\/[a-z0-9-]+\.vercel\.app$/;
+if (!process.env.FRONTEND_URL) {
+  console.warn('⚠️ FRONTEND_URL no está configurada: se aceptan todos los dominios *.vercel.app. Configúrala en Render.');
+}
+
 const corsOptions = {
-  origin: true,
+  origin(origin, callback) {
+    // Peticiones sin Origin (curl, health checks de Render) no son de navegador.
+    if (!origin) return callback(null, true);
+    const ok = allowedOrigins.includes(origin) ||
+      LOCAL_ORIGIN.test(origin) ||
+      (!process.env.FRONTEND_URL && VERCEL_ORIGIN.test(origin));
+    callback(null, ok);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
 };
 app.use(cors(corsOptions));
 app.use(express.json());
+
+// Nunca devolver contraseñas ni hashes al cliente.
+function sanitizeUser(u) {
+  if (!u || typeof u !== 'object') return u;
+  const { contrasena, contrasena_hash, ...rest } = u;
+  return rest;
+}
+function sanitizeState(data) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.usuarios)) return data;
+  return { ...data, usuarios: data.usuarios.map(sanitizeUser) };
+}
 
 // Endpoint de estado del sistema y BD con Heartbeat a PostgreSQL
 app.get('/api/health', async (req, res) => {
@@ -44,7 +74,7 @@ app.post('/api/auth/login', async (req, res) => {
     const { correo, contrasena } = req.body;
     const usuario = await DB.findUsuario(correo, contrasena);
     if (usuario) {
-      res.json(usuario);
+      res.json(sanitizeUser(usuario));
     } else {
       res.status(401).json({ error: 'Credenciales inválidas' });
     }
@@ -57,7 +87,7 @@ app.post('/api/auth/login', async (req, res) => {
 app.get('/api/users', async (req, res) => {
   try {
     const usuarios = await DB.getAllUsuariosAsync();
-    res.json(usuarios);
+    res.json((usuarios || []).map(sanitizeUser));
   } catch (err) {
     console.error('Error en GET /api/users:', err.message);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -67,7 +97,7 @@ app.get('/api/users', async (req, res) => {
 app.get('/api/users/:id', async (req, res) => {
   try {
     const usuario = await DB.findUsuarioById(req.params.id);
-    if (usuario) res.json(usuario);
+    if (usuario) res.json(sanitizeUser(usuario));
     else res.status(404).json({ error: 'No encontrado' });
   } catch (err) {
     console.error('Error en GET /api/users/:id:', err.message);
@@ -78,7 +108,7 @@ app.get('/api/users/:id', async (req, res) => {
 app.post('/api/users', async (req, res) => {
   try {
     const nuevoUsuario = await DB.createUsuarioAsync(req.body);
-    res.status(201).json(nuevoUsuario);
+    res.status(201).json(sanitizeUser(nuevoUsuario));
   } catch (err) {
     console.error('Error en POST /api/users:', err.message);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -88,7 +118,7 @@ app.post('/api/users', async (req, res) => {
 app.put('/api/users/:id', async (req, res) => {
   try {
     const editado = await DB.updateUsuarioAsync(req.params.id, req.body);
-    if (editado) res.json(editado);
+    if (editado) res.json(sanitizeUser(editado));
     else res.status(404).json({ error: 'Usuario no encontrado' });
   } catch (err) {
     console.error('Error en PUT /api/users/:id:', err.message);
@@ -227,7 +257,7 @@ app.delete('/api/empresas/:id', async (req, res) => {
 app.get('/api/db', async (req, res) => {
   try {
     const data = await DB.getAsync();
-    res.json(data);
+    res.json(sanitizeState(data));
   } catch (err) {
     console.error('Error en GET /api/db:', err.message);
     res.status(500).json({ error: 'Error obteniendo estado de la base de datos' });

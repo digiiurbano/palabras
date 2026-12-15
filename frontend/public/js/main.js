@@ -345,27 +345,18 @@ async function handleLogin(e) {
 }
 
 function quickLogin(target) {
+  // Solo rellena el correo: las contraseñas nunca deben estar en el código del navegador.
   const emailInput = $('login-email');
   const passInput = $('login-pass');
-  if (!emailInput || !passInput) return;
-
-  if (target === 'jose') {
-    emailInput.value = 'jose.wiechens@jnpalabras.com';
-    passInput.value = 'JNPalabrasSuper2026!';
-  } else if (target === 'jonathan') {
-    emailInput.value = 'jonathanpk97@gmail.com';
-    passInput.value = 'JNPalabrasSuper2026!';
-  } else if (target === 'admin') {
-    emailInput.value = 'admin@jnpalabras.com';
-    passInput.value = 'JNPalabrasAdmin2026!';
-  } else if (target === 'asesor') {
-    emailInput.value = 'asesor@jnpalabras.com';
-    passInput.value = 'JNPalabrasAsesor2026!';
-  } else if (target === 'candidato') {
-    emailInput.value = 'candidato@jnpalabras.com';
-    passInput.value = 'JNPalabrasCandidato2026!';
-  }
-  handleLogin(new Event('submit'));
+  if (!emailInput) return;
+  const correos = {
+    jose: 'jose.wiechens@jnpalabras.com',
+    admin: 'admin@jnpalabras.com',
+    asesor: 'asesor@jnpalabras.com',
+    candidato: 'candidato@jnpalabras.com'
+  };
+  if (correos[target]) emailInput.value = correos[target];
+  if (passInput) passInput.focus();
 }
 window.quickLogin = quickLogin;
 
@@ -422,7 +413,7 @@ async function saveProfile() {
       State.currentUser.nombre = nombre;
       State.currentUser.correo = correo;
     }
-    if (pass) State.currentUser.contrasena = pass;
+    delete State.currentUser.contrasena; // la sesión del navegador nunca guarda contraseñas
     DB.setSession(State.currentUser);
     
     closeModal('modal-edit-profile');
@@ -5777,12 +5768,14 @@ async function confirmAcceptApplication(id) {
 
   if (!user) {
     isNewUser = true;
-    tempPassword = 'JN-' + Math.floor(1000 + Math.random() * 9000) + '!';
+    // Contraseña provisional aleatoria (criptográficamente segura); el backend la guarda con bcrypt.
+    const rnd = new Uint32Array(2);
+    crypto.getRandomValues(rnd);
+    tempPassword = 'JN-' + rnd[0].toString(36) + rnd[1].toString(36).slice(0, 4).toUpperCase() + '!';
     user = await DB.createUsuario({
       nombre: c.nombre,
       correo: candCorreo,
-      password: tempPassword,
-      password_hash: tempPassword,
+      contrasena: tempPassword,
       roles: ['Candidato'],
       rol_principal: 'Candidato',
       id_candidato: c.id,
@@ -5790,7 +5783,8 @@ async function confirmAcceptApplication(id) {
       activo: true
     });
   } else {
-    tempPassword = user.password || 'JN-Alemania2026!';
+    // Cuenta existente: conserva su contraseña actual (no se conoce ni se muestra).
+    tempPassword = '(contraseña actual de la cuenta)';
     if (!user.roles.includes('Candidato')) {
       user.roles.push('Candidato');
     }
@@ -5827,7 +5821,7 @@ async function confirmAcceptApplication(id) {
     id_candidato: c.id,
     autor: 'Sistema JN Palabras',
     tipo: 'Envío de Credenciales',
-    contenido: `📧 Acceso al portal de seguimiento enviado al correo ${candCorreo}. Usuario: ${candCorreo} | Contraseña provisional: ${tempPassword}. Asesor asignado: ${nombreAsesor}.`
+    contenido: `📧 Acceso al portal de seguimiento enviado al correo ${candCorreo}. Usuario: ${candCorreo}${isNewUser ? ' | Contraseña provisional generada' : ''}. Asesor asignado: ${nombreAsesor}.`
   });
 
   // Notificar al candidato y al asesor

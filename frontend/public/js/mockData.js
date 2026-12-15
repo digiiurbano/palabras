@@ -556,7 +556,6 @@ const INITIAL_DATA = {
       "nombre": "Admin JN Palabras",
       "roles": ["Admin"],
       "correo": "admin@jnpalabras.com",
-      "contrasena": "JNPalabrasAdmin2026!",
       "avatar": "AJ",
       "activo": true,
       "fecha_creacion": "2024-01-15",
@@ -567,7 +566,6 @@ const INITIAL_DATA = {
       "nombre": "Jonathan Urbano",
       "roles": ["Super Asesor", "Asesor", "Profesor"],
       "correo": "jonathanpk97@gmail.com",
-      "contrasena": "JNPalabrasSuper2026!",
       "avatar": "JU",
       "activo": true,
       "fecha_creacion": "2026-09-28"
@@ -577,7 +575,6 @@ const INITIAL_DATA = {
       "nombre": "Jose Wiechens",
       "roles": ["Super Asesor", "Asesor", "Profesor"],
       "correo": "jose.wiechens@jnpalabras.com",
-      "contrasena": "JNPalabrasSuper2026!",
       "avatar": "JW",
       "activo": true,
       "fecha_creacion": "2026-09-29"
@@ -587,7 +584,6 @@ const INITIAL_DATA = {
       "nombre": "Mariana Vega (Super Asesora)",
       "roles": ["Super Asesor"],
       "correo": "superasesor@jnpalabras.com",
-      "contrasena": "JNPalabrasSuper2026!",
       "avatar": "MV",
       "activo": true,
       "fecha_creacion": "2024-02-01"
@@ -597,7 +593,6 @@ const INITIAL_DATA = {
       "nombre": "Carlos Martínez",
       "roles": ["Asesor"],
       "correo": "asesor@jnpalabras.com",
-      "contrasena": "JNPalabrasAsesor2026!",
       "avatar": "CM",
       "activo": true,
       "fecha_creacion": "2024-02-10"
@@ -607,7 +602,6 @@ const INITIAL_DATA = {
       "nombre": "Dra. Elena Weber",
       "roles": ["Profesor"],
       "correo": "profesor@jnpalabras.com",
-      "contrasena": "JNPalabrasProfesor2026!",
       "avatar": "EW",
       "activo": true,
       "fecha_creacion": "2024-02-20"

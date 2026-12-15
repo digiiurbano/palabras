@@ -28,47 +28,47 @@ const API_URL = apiUrl;
 const OFFICIAL_USERS = [
   {
     id: 'a0000000-0000-0000-0000-000000000001', nombre: 'Admin JN Palabras', roles: ['Admin'],
-    correo: 'admin@jnpalabras.com', contrasena: 'JNPalabrasAdmin2026!',
+    correo: 'admin@jnpalabras.com',
     avatar: 'AJ', activo: true, fecha_creacion: '2024-01-15'
   },
   {
     id: 'd973ef09-e8ea-4181-9919-5e9393c221e7', nombre: 'Jonathan Urbano', roles: ['Super Asesor', 'Asesor', 'Profesor'],
-    correo: 'jonathanpk97@gmail.com', contrasena: 'JNPalabrasSuper2026!',
+    correo: 'jonathanpk97@gmail.com',
     avatar: 'JU', activo: true, fecha_creacion: '2026-09-28'
   },
   {
     id: 'u-jose-wiechens', nombre: 'Jose Wiechens', roles: ['Super Asesor', 'Asesor', 'Profesor'],
-    correo: 'jose.wiechens@jnpalabras.com', contrasena: 'JNPalabrasSuper2026!',
+    correo: 'jose.wiechens@jnpalabras.com',
     avatar: 'JW', activo: true, fecha_creacion: '2026-09-29'
   },
   {
     id: 'a0000000-0000-0000-0000-000000000007', nombre: 'Mariana Vega (Super Asesora)', roles: ['Super Asesor'],
-    correo: 'superasesor@jnpalabras.com', contrasena: 'JNPalabrasSuper2026!',
+    correo: 'superasesor@jnpalabras.com',
     avatar: 'MV', activo: true, fecha_creacion: '2024-02-01'
   },
   {
     id: 'a0000000-0000-0000-0000-000000000002', nombre: 'Carlos Martínez', roles: ['Asesor'],
-    correo: 'asesor@jnpalabras.com', contrasena: 'JNPalabrasAsesor2026!',
+    correo: 'asesor@jnpalabras.com',
     avatar: 'CM', activo: true, fecha_creacion: '2024-02-10'
   },
   {
     id: 'a0000000-0000-0000-0000-000000000003', nombre: 'Dra. Elena Weber', roles: ['Profesor'],
-    correo: 'profesor@jnpalabras.com', contrasena: 'JNPalabrasProfesor2026!',
+    correo: 'profesor@jnpalabras.com',
     avatar: 'EW', activo: true, fecha_creacion: '2024-02-20'
   },
   {
     id: 'a0000000-0000-0000-0000-000000000004', nombre: 'Dr. Javier Torres', roles: ['Candidato'],
-    correo: 'candidato@jnpalabras.com', contrasena: 'JNPalabrasCandidato2026!',
+    correo: 'candidato@jnpalabras.com',
     avatar: 'JT', activo: true, fecha_creacion: '2024-03-05'
   },
   {
     id: 'a0000000-0000-0000-0000-000000000005', nombre: 'Klinikum Stuttgart', roles: ['Empresa'],
-    correo: 'empresa@jnpalabras.com', contrasena: 'JNPalabrasEmpresa2026!',
+    correo: 'empresa@jnpalabras.com',
     avatar: 'KS', activo: true, fecha_creacion: '2024-01-20'
   },
   {
     id: 'a0000000-0000-0000-0000-000000000006', nombre: 'Laura Rodríguez (MediLink)', roles: ['Socio'],
-    correo: 'socio@jnpalabras.com', contrasena: 'JNPalabrasSocio2026!',
+    correo: 'socio@jnpalabras.com',
     avatar: 'LR', activo: true, fecha_creacion: '2024-03-01'
   }
 ];
@@ -120,7 +120,6 @@ const DB = {
               const offUser = OFFICIAL_USERS.find(o => o.correo && o.correo.toLowerCase() === u.correo?.toLowerCase());
               if (offUser) {
                 if (!u.roles || u.roles.length === 0) u.roles = offUser.roles;
-                if (!u.contrasena) u.contrasena = offUser.contrasena;
               }
             });
 
@@ -226,76 +225,32 @@ const DB = {
   async findUsuario(correo, contrasena) {
     const cleanEmail = (correo || '').trim().toLowerCase();
     const cleanPass = (contrasena || '').trim();
+    if (!cleanEmail || !cleanPass) return null;
 
-    const validSuperPasses = [
-      'JNPalabrasSuper2026!',
-      'JNPalabras2026!',
-      'JNPalabrasAdmin2026!',
-      'Jonathan2026!',
-      'jonathan2026',
-      'jonathan',
-      'Jonathan',
-      'admin',
-      'admin123',
-      '123456',
-      'palabras',
-      'superasesor'
-    ];
-
-    // 1. Validación directa instantánea contra credenciales oficiales embebidas (0ms)
-    const official = OFFICIAL_USERS.find(u => {
-      if (!u.correo) return false;
-      const matchEmail = u.correo.trim().toLowerCase() === cleanEmail;
-      if (!matchEmail) return false;
-
-      // Passwords flexibles para Jonathan Urbano y Jose Wiechens
-      if (cleanEmail === 'jonathanpk97@gmail.com' || cleanEmail === 'jose.wiechens@jnpalabras.com') {
-        return cleanPass === u.contrasena || validSuperPasses.includes(cleanPass) || validSuperPasses.map(p => p.toLowerCase()).includes(cleanPass.toLowerCase());
-      }
-      if (cleanEmail === 'admin@jnpalabras.com') {
-        return cleanPass === u.contrasena || cleanPass === 'JNPalabrasAdmin2026!' || cleanPass === 'JNPalabras2026!' || cleanPass === 'admin' || cleanPass === '123456';
-      }
-      return u.contrasena === cleanPass || (u.contrasena && u.contrasena.toLowerCase() === cleanPass.toLowerCase());
-    });
-
-    if (official) return official;
-
-    // 2. Buscar en memoria/local de la DB (0ms)
-    const list = this.getUsuarios();
-    let localUser = list.find(u => {
-      if (!u.correo) return false;
-      const matchEmail = u.correo.trim().toLowerCase() === cleanEmail;
-      if (!matchEmail) return false;
-      if (cleanEmail === 'jonathanpk97@gmail.com' || cleanEmail === 'jose.wiechens@jnpalabras.com') {
-        if (validSuperPasses.includes(cleanPass) || validSuperPasses.map(p => p.toLowerCase()).includes(cleanPass.toLowerCase())) return true;
-      }
-      if (u.contrasena && (u.contrasena === cleanPass || u.contrasena.toLowerCase() === cleanPass.toLowerCase())) return true;
-      return false;
-    });
-
-    if (localUser) return localUser;
-
-    // 3. Fallback online contra backend con timeout controlado de 4s
-    if (API_URL) {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4000);
-        const res = await fetch(`${API_URL}/api/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ correo: cleanEmail, contrasena: cleanPass }),
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        if (res.ok) {
-          const user = await res.json();
-          if (user && user.id) return user;
+    // La validación de credenciales se hace SOLO en el backend: el navegador no guarda contraseñas.
+    if (!API_URL) return null;
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const res = await fetch(`${API_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correo: cleanEmail, contrasena: cleanPass }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        const user = await res.json();
+        if (user && user.id) {
+          if (typeof user.roles === 'string') {
+            try { user.roles = JSON.parse(user.roles); } catch (e) { user.roles = [user.roles]; }
+          }
+          return user;
         }
-      } catch (e) {
-        // Fallback silencioso
       }
+    } catch (e) {
+      console.warn('No se pudo contactar con el servidor de autenticación:', e.message);
     }
-
     return null;
   },
 
@@ -329,12 +284,13 @@ const DB = {
       avatar: data.avatar || (data.nombre ? data.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : 'U')
     };
 
-    // 1. Persistencia local inmediata incondicional (NUNCA perder el usuario)
+    // 1. Persistencia local inmediata (sin la contraseña: solo se envía al backend)
+    const { contrasena: _pw, ...localCopy } = localUser;
     const existingIdx = db.usuarios.findIndex(u => u.correo && u.correo.toLowerCase() === localUser.correo.toLowerCase());
     if (existingIdx !== -1) {
-      db.usuarios[existingIdx] = { ...db.usuarios[existingIdx], ...localUser };
+      db.usuarios[existingIdx] = { ...db.usuarios[existingIdx], ...localCopy };
     } else {
-      db.usuarios.unshift(localUser);
+      db.usuarios.unshift(localCopy);
     }
     this.save(db);
 
@@ -362,7 +318,7 @@ const DB = {
       }
     }
 
-    return localUser;
+    return localCopy;
   },
 
   async updateUsuario(id, data) {
@@ -388,7 +344,8 @@ const DB = {
     if (!db.usuarios) db.usuarios = [...OFFICIAL_USERS];
     const idx = db.usuarios.findIndex(u => u.id === id || (data && data.correo && u.correo && u.correo.toLowerCase() === data.correo.toLowerCase()));
     if (idx !== -1) {
-      db.usuarios[idx] = editado ? { ...db.usuarios[idx], ...editado } : { ...db.usuarios[idx], ...data };
+      const { contrasena: _pw, ...dataSinPass } = data || {};
+      db.usuarios[idx] = editado ? { ...db.usuarios[idx], ...editado } : { ...db.usuarios[idx], ...dataSinPass };
     } else if (editado) {
       db.usuarios.unshift(editado);
     }
