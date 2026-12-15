@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const crypto = require('crypto');
 const cors = require('cors');
 const DB = require('./database.js');
 const { isPostgresConfigured, query } = require('./db/pool');
@@ -8,6 +9,8 @@ const Email = require('./email');
 const store = require('./store');
 const Permisos = require('./permisos');
 const { router: registrosRouter, estadoPorRegistro } = require('./routes/registros');
+const { router: aliadosRouter } = require('./routes/aliados');
+const Aliados = require('./aliados');
 
 const app = express();
 // Render pone un proxy delante: así req.ip es la IP real del visitante.
@@ -62,7 +65,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 // Límite por defecto (100 KB). Los documentos (archivo en base64) usan su propio límite en routes/registros.js.
 const jsonPorDefecto = express.json();
-app.use((req, res, next) => (req.path.startsWith('/api/colecciones/documentos/') ? next() : jsonPorDefecto(req, res, next)));
+app.use((req, res, next) => ((req.path.startsWith('/api/colecciones/documentos/') || req.path.startsWith('/api/aliados/recursos')) ? next() : jsonPorDefecto(req, res, next)));
 
 // Nunca devolver contraseñas ni hashes al cliente.
 function sanitizeUser(u) {
@@ -97,6 +100,7 @@ async function alcanceDe(req, estado) {
 
 // Notas, notificaciones y demás colecciones: un endpoint por entidad, guardado por registro.
 app.use('/api', registrosRouter);
+app.use('/api', aliadosRouter);
 
 // Endpoint de estado del sistema y BD con Heartbeat a PostgreSQL
 app.get('/api/health', async (req, res) => {
@@ -228,8 +232,22 @@ app.post('/api/users', requireRole(...STAFF_ROLES), async (req, res) => {
     if (!hasRole(req, 'Admin') && rolesPedidos.some(r => r !== 'Candidato')) {
       return res.status(403).json({ error: 'Solo un Admin puede crear usuarios con ese rol' });
     }
-    const nuevoUsuario = await DB.createUsuarioAsync(req.body);
-    res.status(201).json(sanitizeUser(nuevoUsuario));
+    const datos = { ...req.body };
+    const esAliadoNuevo = rolesPedidos.includes('Socio');
+    // A un aliado no se le inventa contraseña: recibe un correo para crearla.
+    if (esAliadoNuevo && !datos.contrasena) datos.contrasena = crypto.randomBytes(24).toString('base64url');
+    const nuevoUsuario = await DB.createUsuarioAsync(datos);
+    let acceso = null;
+    if (esAliadoNuevo && nuevoUsuario && Email.correoValido(nuevoUsuario.correo)) {
+      const cred = await DB.getCredencialesPorCorreo(nuevoUsuario.correo);
+      if (cred) {
+        const enlace = enlaceContrasena(createPasswordToken(cred.id, cred.contrasena_hash, PWD_BIENVENIDA_TTL));
+        acceso = await Email.correoAccesoAliado({
+          correo: cred.correo, nombre: cred.nombre, enlaceContrasena: enlace, enlaceReferido: Aliados.enlaceDe(cred.id)
+        }).catch(e => ({ enviado: false, motivo: e.message }));
+      }
+    }
+    res.status(201).json({ ...sanitizeUser(nuevoUsuario), _correo_acceso: acceso });
   } catch (err) {
     console.error('Error en POST /api/users:', err.message);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -283,7 +301,7 @@ app.get('/api/candidatos', requireAuth, async (req, res) => {
     }
     if (!Permisos.esStaff(req)) {
       const a = await alcanceDe(req);
-      candidatos = (candidatos || []).filter(c => Permisos.veCandidato(a, c));
+      candidatos = (candidatos || []).filter(c => Permisos.veCandidato(a, c)).map(c => Permisos.vistaCandidato(a, c));
     }
     res.json(candidatos);
   } catch (err) {
@@ -295,8 +313,9 @@ app.get('/api/candidatos', requireAuth, async (req, res) => {
 app.get('/api/candidatos/:id', requireAuth, async (req, res) => {
   try {
     const candidato = await DB.getCandidatoByIdAsync(req.params.id);
-    const visible = candidato && (Permisos.esStaff(req) || Permisos.veCandidato(await alcanceDe(req), candidato));
-    if (visible) res.json(candidato);
+    if (candidato && Permisos.esStaff(req)) return res.json(candidato);
+    const a = candidato ? await alcanceDe(req) : null;
+    if (a && Permisos.veCandidato(a, candidato)) res.json(Permisos.vistaCandidato(a, candidato));
     else res.status(404).json({ error: 'No encontrado' });
   } catch (err) {
     console.error('Error en GET /api/candidatos/:id:', err.message);
@@ -309,19 +328,34 @@ app.post('/api/candidatos', (req, res, next) => (req.auth ? next() : limiteSolic
   try {
     const datos = { ...req.body };
     const anonimo = !req.auth;
+    const ref = typeof datos.ref === 'string' ? datos.ref : null;
+    delete datos.ref;
+    // Un aliado registra a sus candidatos con sus propias reglas (correo obligatorio, sin duplicados).
+    if (!anonimo && !Permisos.esStaff(req) && (req.auth.roles || []).includes('Socio')) {
+      const r = await Aliados.registrarReferido(req.auth.sub, datos);
+      if (r.error) return res.status(400).json({ error: r.error });
+      if (r.duplicado) return res.status(409).json({ error: 'Esta persona ya estaba registrada en JN Palabras: queda asignada a quien la trajo primero.', motivo: 'ya_registrado' });
+      return res.status(201).json(r.creado);
+    }
+    let aliadoRef = null;
     if (!Permisos.esStaff(req)) {
       // Fuera del equipo no se puede asignar asesor, usuario, socio ni empresa, ni saltarse la revisión.
       ['id', 'id_usuario', 'id_asesor', 'nombre_asesor', 'id_socio', 'id_empresa_asignada',
        'empresa_asignada_nombre', 'id_vacante_asignada', 'aprobado_por', 'fecha_aprobacion'].forEach(k => delete datos[k]);
       // Solo se admiten los dos estados de entrada; nunca 'Aprobada' sin revisión.
       datos.estado_solicitud = datos.estado_solicitud === 'No elegible' ? 'No elegible' : 'Pendiente';
-      // Un socio que refiere a alguien queda como su socio de referencia.
-      if (!anonimo && Permisos.yo(req) && (req.auth.roles || []).includes('Socio')) datos.id_socio = req.auth.sub;
       if (!datos.nombre || typeof datos.nombre !== 'string' || (anonimo && (!datos.correo || typeof datos.correo !== 'string'))) {
         return res.status(400).json({ error: 'Nombre y correo son obligatorios' });
       }
     }
+    if (anonimo && typeof datos.correo === 'string') {
+      // Enlace de un aliado (?ref=…): se atribuye a él, salvo que la persona ya estuviera registrada.
+      const atrib = await Aliados.atribuirSolicitudPublica(ref, datos.correo.trim().toLowerCase());
+      if (atrib.id_socio) datos.id_socio = atrib.id_socio;
+      if (atrib.aliado) { aliadoRef = atrib.aliado; datos.origen = 'Enlace de aliado'; }
+    }
     const nuevo = await DB.createCandidatoAsync(datos);
+    if (aliadoRef && nuevo) Aliados.avisarNuevoReferido(aliadoRef, nuevo);
     if (anonimo && nuevo) {
       await DB.notificarNuevaSolicitudAsync(nuevo).catch(e => console.warn('Aviso de notificación:', e.message));
       // Correos en segundo plano: no retrasan la respuesta al formulario.
@@ -345,9 +379,9 @@ app.post('/api/candidatos', (req, res, next) => (req.auth ? next() : limiteSolic
 app.put('/api/candidatos/:id', requireAuth, async (req, res) => {
   try {
     let cambios = req.body;
+    const actual = await DB.getCandidatoByIdAsync(req.params.id);
     if (!Permisos.esStaff(req)) {
       // Fuera del equipo, solo el propio candidato edita su ficha, y sin tocar los campos del proceso.
-      const actual = await DB.getCandidatoByIdAsync(req.params.id);
       const a = await alcanceDe(req);
       if (!actual || !a.propios.has(actual.id)) {
         return res.status(403).json({ error: 'No tienes permisos para editar este candidato' });
@@ -355,6 +389,7 @@ app.put('/api/candidatos/:id', requireAuth, async (req, res) => {
       cambios = Permisos.cambiosPermitidosCandidato(a, req.body || {});
     }
     const editado = await DB.updateCandidatoAsync(req.params.id, cambios);
+    if (editado) Aliados.alCambiarCandidato(actual, editado).catch(() => {});
     if (editado) res.json(editado);
     else res.status(404).json({ error: 'Candidato no encontrado' });
   } catch (err) {
@@ -463,7 +498,7 @@ app.get('/api/db', async (req, res) => {
       ...publicState(data),
       _public: false,
       usuarios: Permisos.usuariosVisibles(a, limpio.usuarios || []),
-      candidatos: (data.candidatos || []).filter(c => Permisos.veCandidato(a, c)),
+      candidatos: (data.candidatos || []).filter(c => Permisos.veCandidato(a, c)).map(c => Permisos.vistaCandidato(a, c)),
       empresas: (data.empresas || []).filter(e => Permisos.veEmpresa(a, e)),
       ...(await estadoPorRegistro(req, a))
     });

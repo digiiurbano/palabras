@@ -229,6 +229,14 @@ COLECCIONES.forEach(c => {
   colecciones[c] = crearRepositorio({ tabla: 'app_registros', fijo: { coleccion: c }, prefijo: c.slice(0, 3) });
 });
 
+// Colecciones privadas: nunca viajan en GET /api/db ni por /api/colecciones;
+// solo se usan desde endpoints con sus propios permisos (routes/aliados.js).
+const PRIVADAS = ['aliados_cobro', 'recursos_aliados'];
+const privadas = {};
+PRIVADAS.forEach(c => {
+  privadas[c] = crearRepositorio({ tabla: 'app_registros', fijo: { coleccion: c }, prefijo: c.slice(0, 3) });
+});
+
 let migrado = null;
 /** Crea las tablas si no existen (idempotente). */
 function asegurarEsquema() {
@@ -251,6 +259,8 @@ module.exports = {
   notificaciones,
   colecciones,
   COLECCIONES,
+  privadas,
+  PRIVADAS,
   ConflictoVersion,
   asegurarEsquema,
   idValido,

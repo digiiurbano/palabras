@@ -12,6 +12,60 @@ let memoryDB = null;
 const dbFilePath = process.env.DATA_FILE || path.join(__dirname, 'db', 'data.json');
 
 const IS_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// ── Candidatos en PostgreSQL ──────────────────────────────────────
+// La ficha completa (tal como la usa la web) vive en la columna JSONB `datos`;
+// las columnas clásicas se rellenan a la vez para consultas e informes.
+const uuidONull = v => (v && IS_UUID_REGEX.test(String(v)) ? String(v) : null);
+const enteroONull = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
+
+/** Quita campos que no deben guardarse dentro de la ficha. */
+function limpiarFicha(data) {
+  const { id, datos, nombre_completo, pais_origen, especialidad_medica, nivel_aleman_actual,
+    id_socio_referidor, foto_url, fecha_creacion, fecha_actualizacion, ...resto } = data || {};
+  return resto;
+}
+
+/** Fila de la tabla → objeto con los nombres que usa la web. */
+function filaACandidato(r) {
+  if (!r) return r;
+  const datos = (r.datos && typeof r.datos === 'object') ? r.datos : {};
+  const base = {
+    id_usuario: r.id_usuario || null,
+    nombre: r.nombre_completo,
+    correo: r.correo || null,
+    telefono: r.telefono || null,
+    pais: r.pais_origen,
+    especialidad: r.especialidad_medica,
+    nivel_aleman: r.nivel_aleman_actual,
+    estado_proceso: r.estado_proceso,
+    estado_homologacion: r.estado_homologacion,
+    id_asesor: r.id_asesor || null,
+    id_socio: r.id_socio_referidor || null,
+    notas_internas: r.notas_internas || null,
+    foto: r.foto_url || null,
+    edad: r.edad ?? null,
+    puntaje_elegibilidad: r.puntaje_elegibilidad ?? null,
+    respuestas_elegibilidad: r.respuestas_elegibilidad || null,
+    anos_exp: r.anos_experiencia ?? 0,
+    consentimiento_gdpr: r.consentimiento_gdpr,
+    fecha_alta: r.fecha_creacion ? new Date(r.fecha_creacion).toISOString().split('T')[0] : undefined
+  };
+  return { ...base, ...datos, id: r.id };
+}
+
+/** Objeto de la web → valores de las columnas clásicas ($1..$16 en INSERT/UPDATE). */
+function candidatoAColumnas(c) {
+  return [
+    c.nombre || 'Sin nombre', c.correo || null, c.telefono || null, c.pais || null,
+    c.especialidad || null, c.nivel_aleman || null, c.estado_proceso || 'Lead Nuevo',
+    c.estado_homologacion || 'Pendiente', uuidONull(c.id_asesor), uuidONull(c.id_socio),
+    c.notas_internas || c.comentarios_asesor || null, c.foto || null, enteroONull(c.edad),
+    enteroONull(c.puntaje_elegibilidad),
+    c.respuestas_elegibilidad ? JSON.stringify(c.respuestas_elegibilidad) : null,
+    uuidONull(c.id_usuario)
+  ];
+}
 const LEGACY_USER_MAP = {
   'u-admin-001': 'a0000000-0000-0000-0000-000000000001'
 };
@@ -208,7 +262,7 @@ const DB = {
         return {
           ...db,
           usuarios: (usersRes.rows && usersRes.rows.length) ? usersRes.rows : db.usuarios,
-          candidatos: candRes.rows.length ? candRes.rows : db.candidatos,
+          candidatos: candRes.rows.map(filaACandidato),
           empresas: empRes.rows.length ? empRes.rows : db.empresas,
           vacantes: vacRes.rows.length ? vacRes.rows : db.vacantes
         };
@@ -616,17 +670,8 @@ const DB = {
   async getCandidatosAsync() {
     if (isPostgresConfigured()) {
       try {
-        const res = await query(`
-          SELECT 
-            id, id_usuario, nombre_completo AS nombre, pais_origen AS pais, 
-            especialidad_medica AS especialidad, nivel_aleman_actual AS nivel_aleman,
-            estado_proceso, estado_homologacion, id_socio_referidor AS id_socio,
-            foto_url AS foto, anos_experiencia AS anos_exp,
-            consentimiento_gdpr, fecha_creacion AS fecha_alta
-          FROM candidatos 
-          ORDER BY fecha_creacion DESC;
-        `);
-        return res.rows;
+        const res = await query('SELECT * FROM candidatos ORDER BY fecha_creacion DESC;');
+        return res.rows.map(filaACandidato);
       } catch (err) {
         console.warn('⚠️ Query error en PostgreSQL getCandidatosAsync, usando fallback in-memory:', err.message);
       }
@@ -640,12 +685,23 @@ const DB = {
     if (isPostgresConfigured() && id && IS_UUID_REGEX.test(id)) {
       try {
         const res = await query('SELECT * FROM candidatos WHERE id = $1 LIMIT 1;', [id]);
-        if (res.rows.length > 0) return res.rows[0];
+        if (res.rows.length > 0) return filaACandidato(res.rows[0]);
       } catch (err) {
         console.warn('⚠️ Query error en PostgreSQL getCandidatoByIdAsync:', err.message);
       }
     }
     return this.getCandidatoById(id);
+  },
+
+  /** Busca un candidato por correo (sin distinguir mayúsculas). */
+  async getCandidatoPorCorreoAsync(correo) {
+    const c = String(correo || '').trim().toLowerCase();
+    if (!c) return null;
+    if (isPostgresConfigured()) {
+      const res = await query('SELECT * FROM candidatos WHERE lower(correo) = $1 OR lower(datos->>\'correo\') = $1 LIMIT 1;', [c]);
+      return res.rows.length ? filaACandidato(res.rows[0]) : null;
+    }
+    return (this.get().candidatos || []).find(x => String(x.correo || '').trim().toLowerCase() === c) || null;
   },
 
   getCandidatoById(id) { return this.get().candidatos.find(c => c.id === id); },
@@ -654,7 +710,7 @@ const DB = {
     if (isPostgresConfigured()) {
       try {
         const res = await query('SELECT * FROM candidatos WHERE estado_proceso = $1;', [estado]);
-        return res.rows;
+        return res.rows.map(filaACandidato);
       } catch (err) {
         console.warn('⚠️ Query error en PostgreSQL getCandidatosByEstadoAsync:', err.message);
       }
@@ -667,8 +723,8 @@ const DB = {
   async getCandidatosBySocioAsync(id_socio) {
     if (isPostgresConfigured() && id_socio && IS_UUID_REGEX.test(id_socio)) {
       try {
-        const res = await query('SELECT * FROM candidatos WHERE id_socio = $1;', [id_socio]);
-        return res.rows;
+        const res = await query('SELECT * FROM candidatos WHERE id_socio_referidor = $1;', [id_socio]);
+        return res.rows.map(filaACandidato);
       } catch (err) {
         console.warn('⚠️ Query error en PostgreSQL getCandidatosBySocioAsync:', err.message);
       }
@@ -680,38 +736,23 @@ const DB = {
 
   async updateCandidatoAsync(id, data) {
     if (isPostgresConfigured() && id && IS_UUID_REGEX.test(id)) {
-      try {
-        const res = await query(`
-          UPDATE candidatos 
-          SET nombre_completo = COALESCE($1, nombre_completo),
-              correo = COALESCE($2, correo),
-              telefono = COALESCE($3, telefono),
-              pais_origen = COALESCE($4, pais_origen),
-              especialidad_medica = COALESCE($5, especialidad_medica),
-              nivel_aleman_actual = COALESCE($6, nivel_aleman_actual),
-              estado_proceso = COALESCE($7, estado_proceso),
-              id_asesor = COALESCE($8, id_asesor),
-              id_socio_referidor = COALESCE($9, id_socio_referidor),
-              notas_internas = COALESCE($10, notas_internas),
-              foto_url = COALESCE($11, foto_url),
-              edad = COALESCE($12, edad),
-              puntaje_elegibilidad = COALESCE($13, puntaje_elegibilidad),
-              respuestas_elegibilidad = COALESCE($14, respuestas_elegibilidad)
-          WHERE id = $15
-          RETURNING *;
-        `, [
-          data.nombre, data.correo, data.telefono, data.pais, 
-          data.especialidad, data.nivel_aleman, data.estado_proceso, 
-          data.id_asesor && IS_UUID_REGEX.test(data.id_asesor) ? data.id_asesor : null, 
-          data.id_socio && IS_UUID_REGEX.test(data.id_socio) ? data.id_socio : null, 
-          data.comentarios_asesor || data.notas_internas, 
-          data.foto, data.edad, data.puntaje_elegibilidad, 
-          data.respuestas_elegibilidad ? JSON.stringify(data.respuestas_elegibilidad) : null, id
-        ]);
-        if (res.rows.length > 0) return res.rows[0];
-      } catch (err) {
-        console.warn('⚠️ Error actualizando en PostgreSQL updateCandidatoAsync, aplicando fallback:', err.message);
-      }
+      // Sin fallback: si PostgreSQL falla, el cambio no debe darse por guardado.
+      const actual = await query('SELECT * FROM candidatos WHERE id = $1 LIMIT 1;', [id]);
+      if (!actual.rows.length) return null;
+      const ficha = { ...filaACandidato(actual.rows[0]), ...limpiarFicha(data), id };
+      const col = candidatoAColumnas(ficha);
+      const res = await query(`
+        UPDATE candidatos
+        SET nombre_completo = $1, correo = $2, telefono = $3, pais_origen = $4,
+            especialidad_medica = $5, nivel_aleman_actual = $6, estado_proceso = $7,
+            estado_homologacion = $8, id_asesor = $9, id_socio_referidor = $10,
+            notas_internas = $11, foto_url = $12, edad = $13, puntaje_elegibilidad = $14,
+            respuestas_elegibilidad = $15, id_usuario = $16, datos = $17,
+            fecha_actualizacion = NOW()
+        WHERE id = $18
+        RETURNING *;
+      `, [...col, JSON.stringify(limpiarFicha(ficha)), id]);
+      return res.rows.length ? filaACandidato(res.rows[0]) : null;
     }
     // Fallback in-memory
     this.updateCandidato(id, data);
@@ -838,39 +879,26 @@ const DB = {
 
   async createCandidatoAsync(data) {
     if (isPostgresConfigured()) {
-      try {
-        const res = await query(`
-          INSERT INTO candidatos (
-            id_usuario, nombre_completo, correo, telefono, pais_origen, 
-            especialidad_medica, nivel_aleman_actual, estado_proceso,
-            edad, puntaje_elegibilidad, respuestas_elegibilidad,
-            notas_internas, id_asesor, id_socio_referidor
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-          RETURNING *;
-        `, [
-          data.id_usuario || null, data.nombre, data.correo || null, data.telefono || null, data.pais,
-          data.especialidad, data.nivel_aleman, data.estado_proceso || 'Lead_Nuevo',
-          data.edad ? parseInt(data.edad, 10) : null, data.puntaje_elegibilidad || null, data.respuestas_elegibilidad ? JSON.stringify(data.respuestas_elegibilidad) : null,
-          data.notas_internas || null, data.id_asesor || null, data.id_socio || null
-        ]);
-        
-        // Actualizar KPIs si es posible (en PostgreSQL sería una consulta aparte o se calcula)
-        
-        // Notificación al asesor asignado
-        if (data.id_asesor) {
-          this.addNotificacion({
-            id_usuario_dest: data.id_asesor,
-            tipo: 'Nuevo_Candidato',
-            titulo: 'Nuevo candidato asignado',
-            mensaje: `${data.nombre} (${data.pais}, ${data.especialidad}) ha sido asignado a tu cartera.`
-          });
-        }
-        
-        return res.rows[0];
-      } catch (err) {
-        console.error('⚠️ Error insertando en PostgreSQL createCandidatoAsync:', err.message);
-        throw err;
+      const ficha = { estado_proceso: 'Lead Nuevo', ...limpiarFicha(data), fecha_alta: new Date().toISOString().split('T')[0] };
+      const col = candidatoAColumnas(ficha);
+      const res = await query(`
+        INSERT INTO candidatos (
+          nombre_completo, correo, telefono, pais_origen, especialidad_medica, nivel_aleman_actual,
+          estado_proceso, estado_homologacion, id_asesor, id_socio_referidor, notas_internas, foto_url,
+          edad, puntaje_elegibilidad, respuestas_elegibilidad, id_usuario, datos, consentimiento_gdpr
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, TRUE)
+        RETURNING *;
+      `, [...col, JSON.stringify(ficha)]);
+      const nuevo = filaACandidato(res.rows[0]);
+      if (data.id_asesor) {
+        this.addNotificacion({
+          id_usuario_dest: data.id_asesor,
+          tipo: 'Nuevo_Candidato',
+          titulo: 'Nuevo candidato asignado',
+          mensaje: `${data.nombre} (${data.pais}, ${data.especialidad}) ha sido asignado a tu cartera.`
+        });
       }
+      return nuevo;
     }
     return this.createCandidato(data);
   },

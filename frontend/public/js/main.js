@@ -757,7 +757,8 @@ const SIDEBAR_MENUS = {
     { id:'admin-candidatos',  icon: getIcon('Candidato'),label:'Todos los Candidatos' },
     { id:'admin-vacantes',    icon: getIcon('briefcase'),label:'Bolsa de Empleo (Stellenportal)' },
     { id:'admin-empresas',    icon: getIcon('Empresa'),  label:'Empresas / Clínicas'  },
-    { id:'admin-comisiones',  icon: getIcon('coins'),    label:'Control Comisiones'   },
+    { id:'admin-comisiones',  icon: getIcon('coins'),    label:'Comisiones Aliados'   },
+    { id:'admin-recursos',    icon: getIcon('briefcase'),label:'Recursos para Aliados' },
     { id:'admin-cms',         icon: getIcon('fileText'), label:'CMS Web Pública'      },
   ],
   'Super Asesor': [
@@ -768,6 +769,7 @@ const SIDEBAR_MENUS = {
     { id:'super-asesores',    icon: getIcon('network'),  label:'Equipo de Asesores'   },
     { id:'super-candidatos',  icon: getIcon('Candidato'),label:'Todos los Candidatos' },
     { id:'super-matching',    icon: getIcon('search'),   label:'Matching IA'          },
+    { id:'super-comisiones',  icon: getIcon('coins'),    label:'Comisiones Aliados'   },
   ],
   Asesor: [
     { id:'asesor-dashboard',  icon: getIcon('layout'),    label:'Dashboard'                           },
@@ -804,6 +806,7 @@ const SIDEBAR_MENUS = {
     { id:'socio-referidos',  icon: getIcon('network'),  label:'Mis Referidos'       },
     { id:'socio-comisiones', icon: getIcon('coins'),    label:'Mis Comisiones'      },
     { id:'socio-toolkit',    icon: getIcon('briefcase'),label:'Caja de Herramientas'},
+    { id:'socio-perfil',     icon: getIcon('Admin'),    label:'Mi Perfil y Cobro'   },
   ]
 };
 
@@ -941,6 +944,7 @@ async function renderDashboard(rol, view = null) {
     'admin-vacantes':   renderStellenportalAdmin,
     'admin-cms':        renderAdminCms,
     'admin-comisiones': renderAdminComisiones,
+    'admin-recursos':   renderSocioToolkit,
     'admin-empresas':   renderAdminEmpresas,
     // Super Asesor
     'super-leads':      renderSuperLeads,
@@ -948,6 +952,7 @@ async function renderDashboard(rol, view = null) {
     'super-asesores':   renderSuperAsesores,
     'super-candidatos': renderAdminCandidatos,
     'super-matching':   renderAsesorMatching,
+    'super-comisiones': renderAdminComisiones,
     // Asesor
     'asesor-dashboard':   renderAsesorDashboard,
     'asesor-kanban':      renderAsesorKanban,
@@ -980,6 +985,7 @@ async function renderDashboard(rol, view = null) {
     'socio-referidos':  renderSocioReferidos,
     'socio-comisiones': renderSocioComisiones,
     'socio-toolkit':    renderSocioToolkit,
+    'socio-perfil':     renderSocioPerfil,
   };
 
 let _lastBackgroundSyncTime = 0;
@@ -1097,7 +1103,7 @@ function renderAdminOverview() {
       <div class="kpi-card kpi-info">
         <div class="kpi-icon">🤝</div>
         <div class="kpi-label">${t('kpi_partner_agencies', 'Socios de Captación')}</div>
-        <div class="kpi-value">${DB.getSocios().length}</div>
+        <div class="kpi-value">${DB.getUsuarios().filter(u => (u.roles || []).includes('Socio')).length}</div>
         <div class="kpi-change up">${t('kpi_active_agencies', 'Agencias activas')}</div>
       </div>
       <div class="kpi-card kpi-danger">
@@ -1293,6 +1299,7 @@ function renderAdminUsers() {
             <!-- Campos dinámicos para Socio -->
             <div id="nu-socio-fields" style="display:none; padding:10px; background:#f0fdf4; border-radius:6px; margin-top:10px; flex-direction:column;">
               <h4 style="margin:0 0 10px 0; font-size:14px; color:#166534;">🤝 Datos de la Agencia Aliada</h4>
+              <p style="margin:0 0 10px 0; font-size:12px; color:#166534;">Puedes dejar la contraseña vacía: el aliado recibirá un correo para crearla, junto con su enlace de referido.</p>
               <input class="form-input" id="nu-socio-nombre" placeholder="Nombre de la Agencia" style="margin-bottom:8px">
               <input class="form-input" id="nu-socio-pais" placeholder="País de Operación" style="margin-bottom:8px">
               <input class="form-input" type="number" id="nu-socio-comision" placeholder="% Comisión (Ej. 10)" step="0.01" style="margin-bottom:8px">
@@ -1400,9 +1407,11 @@ async function createUser() {
   const checkboxes = document.querySelectorAll('input[name="nu-rol"]:checked');
   const roles = Array.from(checkboxes).map(cb => cb.value);
 
-  if (!nombre || !correo || !pass || roles.length === 0) { showToast('Error', 'Completa todos los campos y selecciona al menos un rol.', 'error'); return; }
+  // A un aliado se le envía un correo para que cree su propia contraseña.
+  const esAliadoNuevo = roles.includes('Socio');
+  if (!nombre || !correo || (!pass && !esAliadoNuevo) || roles.length === 0) { showToast('Error', 'Completa todos los campos y selecciona al menos un rol.', 'error'); return; }
   
-  let payload = { nombre, correo, contrasena: pass, roles, avatar: getInitials(nombre) };
+  let payload = { nombre, correo, contrasena: pass || undefined, roles, avatar: getInitials(nombre) };
   
   if (roles.includes('Empresa')) {
     payload.empresa_data = {
@@ -1426,9 +1435,14 @@ async function createUser() {
     };
   }
 
-  await DB.createUsuario(payload);
+  const creado = await DB.createUsuario(payload);
   closeModal('modal-new-user');
   showToast('Usuario creado', `${nombre} fue registrado con ${roles.length} rol(es).`, 'success');
+  if (esAliadoNuevo) {
+    const env = creado && creado._correo_acceso;
+    if (env && env.enviado) showToast('Acceso enviado', `${correo} recibió un correo para crear su contraseña y su enlace de referido.`, 'success', 6000);
+    else showToast('Correo no enviado', 'El aliado se creó, pero no se pudo enviar el correo de acceso. Pídele que use "¿Olvidaste tu contraseña?".', 'warning', 8000);
+  }
   navigateTo('admin-users');
 }
 
@@ -1697,71 +1711,6 @@ function renderAdminCms() {
 }
 
 function saveCms() { showToast('CMS actualizado', 'Los cambios han sido publicados en la web pública.', 'success'); }
-
-function renderAdminComisiones() {
-  const socios = DB.getSocios();
-  return `
-    <div class="page-header">
-      <div><h1 class="page-title">Control de Comisiones</h1><p class="page-subtitle">Estado de pagos a socios de captación por candidatos colocados</p></div>
-    </div>
-    ${socios.map(s => {
-      const coms = DB.getComisionesBySocio(s.id);
-      return `
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">🤝 ${s.nombre}</div>
-              <div style="font-size:.8125rem;color:var(--slate-500);">${s.pais} · ${s.porcentaje}% comisión · ${s.tipo_acuerdo}</div>
-            </div>
-            <div style="display:flex;gap:12px;">
-              <div style="text-align:center;">
-                <div style="font-size:1.25rem;font-weight:800;color:var(--gold-600);">${formatCurrency(s.comisiones_acumuladas)}</div>
-                <div style="font-size:.7rem;color:var(--slate-500);">Acumulado</div>
-              </div>
-              <div style="text-align:center;">
-                <div style="font-size:1.25rem;font-weight:800;color:var(--success);">${formatCurrency(s.comisiones_cobradas)}</div>
-                <div style="font-size:.7rem;color:var(--slate-500);">Cobrado</div>
-              </div>
-              <div style="text-align:center;">
-                <div style="font-size:1.25rem;font-weight:800;color:var(--danger);">${formatCurrency(s.comisiones_pendientes)}</div>
-                <div style="font-size:.7rem;color:var(--slate-500);">Pendiente</div>
-              </div>
-            </div>
-          </div>
-          <div class="data-table-wrapper">
-            <table class="data-table">
-              <thead><tr><th>Candidato</th><th>Empresa</th><th>Monto</th><th>Estado</th><th>Fecha Devengamiento</th><th>Fecha Pago</th></tr></thead>
-              <tbody>
-                ${coms.map(c => `
-                  <tr>
-                    <td class="td-name">${c.candidato}</td>
-                    <td>${c.empresa}</td>
-                    <td style="font-weight:700;color:var(--gold-600);">${formatCurrency(c.monto, c.moneda)}</td>
-                    <td><span class="badge ${c.estado==='Pagada'?'badge-success':c.estado==='Devengada'?'badge-warning':'badge-slate'}">${c.estado}</span></td>
-                    <td>${formatDateTime(c.fecha_devengamiento)}</td>
-                    <td>${c.fecha_pago ? formatDateTime(c.fecha_pago) : 'Pendiente'}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    }).join('')}
-  `;
-}
-
-// ──────────────────────────────────────────────────────────────────
-// ── GESTIÓN DE EMPRESAS & CLÍNICAS (B2B) + CRM DE LLAMADAS
-// ──────────────────────────────────────────────────────────────────
-let _b2bViewMode = 'kanban'; // 'kanban' | 'tabla'
-let _b2bSearchTerm = '';
-let _b2bFilterRegion = 'todas';
-let _b2bFilterEtapa = 'todas';
-let _currentB2BCRMEmpresaId = null;
-let _currentB2BSpeechTab = 'apertura';
-let _b2bCurrentPage = 1;
-const _b2bPageSize = 25;
 
 function setB2BPage(page) {
   _b2bCurrentPage = page;
@@ -7959,6 +7908,7 @@ function renderSuperLeads() {
                     ` : (c.estado_solicitud === 'Pendiente' || !c.aprobado_por) ? `
                       <span class="badge" style="background:#fef3c7; color:#92400e; font-size:0.65rem; margin-left:4px; font-weight:700;">Pendiente Aceptar</span>
                     ` : ''}
+                    ${c.id_socio ? `<span class="badge" style="background:#ecfdf5; color:#065f46; font-size:0.65rem; margin-left:4px; font-weight:700;" title="Referido por un aliado">🤝 ${escapeHtml((DB.getUsuarios().find(u => u.id === c.id_socio) || {}).nombre || 'Aliado')}</span>` : ''}
                   </td>
                   <td>
                     <span class="badge badge-info" style="font-size:0.7rem;">${(c.nivel_aleman && !c.nivel_aleman.includes('Ver Test')) ? c.nivel_aleman : (c.respuestas_elegibilidad?.german || 'A1')}</span>
@@ -11016,200 +10966,723 @@ function enviarFeedback() { showToast('Evaluación enviada', 'JN Palabras ha sid
 // ──────────────────────────────────────────────────────────────────
 // ★ DASHBOARD 6: SOCIOS
 // ──────────────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────────────
+// PANEL DEL ALIADO (rol "Socio")
+// ──────────────────────────────────────────────────────────────────
+const FASES_PROCESO = ['Lead Nuevo', 'Primer contacto / Cualificado (Cold Lead)', '1er contacto, reclutamiento',
+  'Suficiencia del idioma', 'Entrevista Laboral y firma del contrato', 'Procesamiento de visa', 'Fase Pre viaje',
+  'En Destino', 'Inserción exitosa'];
+const PROFESIONES_REFERIDO = ['Médico', 'Enfermero/a', 'Auxiliar de Geriatría', 'Asistente Técnico/a de Anestesia',
+  'Especialista en Asistencia de Cuidados', 'Auxiliar de Enfermería', 'Ingeniero/a', 'Informático (IT)', 'Educador/a',
+  'Artesano / Oficio', 'Otra'];
+const NIVELES_ALEMAN = ['Ninguno', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const COLUMNAS_PLANTILLA = [
+  ['nombre', 'Nombre completo *'], ['correo', 'Correo electrónico *'], ['telefono', 'Teléfono / WhatsApp'],
+  ['pais', 'País'], ['especialidad', 'Profesión'], ['nivel_aleman', 'Nivel de alemán'], ['edad', 'Edad'],
+  ['anos_exp', 'Años de experiencia'], ['notas_aliado', 'Notas']
+];
+
+const esc = v => escapeHtml(v == null ? '' : String(v));
+const formatEuros = (n, moneda = 'EUR') => new Intl.NumberFormat('es-ES', { style: 'currency', currency: moneda || 'EUR', minimumFractionDigits: 2 }).format(Number(n) || 0);
+const progresoFase = fase => {
+  const i = FASES_PROCESO.indexOf(fase);
+  return i === -1 ? 0 : Math.max(8, Math.round(((i + 1) / FASES_PROCESO.length) * 100));
+};
+function estadoReferido(c) {
+  if (c.estado_solicitud === 'Descartada' || c.estado_proceso === 'Inactivo') return { txt: 'Descartado', cls: 'badge-danger' };
+  if (c.estado_proceso === 'Inserción exitosa') return { txt: 'Colocado', cls: 'badge-success' };
+  if (c.estado_solicitud === 'Aprobada') return { txt: 'En proceso', cls: 'badge-info' };
+  if (c.estado_solicitud === 'No elegible') return { txt: 'En revisión (bajo puntaje)', cls: 'badge-warning' };
+  return { txt: 'En revisión', cls: 'badge-warning' };
+}
+
+// Perfil del aliado (código, enlace, % por defecto): se pide una vez por sesión.
+let _perfilAliado = null;
+async function cargarPerfilAliado(forzar = false) {
+  if (_perfilAliado && !forzar) return _perfilAliado;
+  const r = await DB.api('GET', '/api/aliados/yo');
+  _perfilAliado = r.ok ? r.json : null;
+  return _perfilAliado;
+}
+async function copiarEnlaceAliado() {
+  const p = await cargarPerfilAliado();
+  if (!p || !p.enlace) { showToast('Sin enlace', 'No se pudo obtener tu enlace. Inténtalo de nuevo.', 'error'); return; }
+  try {
+    await navigator.clipboard.writeText(p.enlace);
+    showToast('Enlace copiado', `${p.enlace} — compártelo para que hagan el test de elegibilidad.`, 'success', 6000);
+  } catch (e) {
+    window.prompt('Copia tu enlace de referido:', p.enlace);
+  }
+}
+function pintarEnlaceAliado() {
+  cargarPerfilAliado().then(p => {
+    document.querySelectorAll('[data-enlace-aliado]').forEach(el => { el.textContent = p && p.enlace ? p.enlace : 'No disponible'; });
+  });
+}
+
+function cabeceraAliado(titulo, subtitulo) {
+  setTimeout(pintarEnlaceAliado, 0);
+  return `
+    <div class="page-header" style="background:linear-gradient(to bottom right, var(--theme-sidebar-bg), #7c2d12); color:#fff; padding:24px; border-radius:var(--radius-lg); margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+      <div>
+        <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--theme-sidebar-text); margin-bottom:4px;">Panel de Aliados</div>
+        <h1 style="font-size:1.5rem; font-weight:700; margin:0;">${titulo}</h1>
+        <p style="font-size:0.875rem; color:var(--theme-sidebar-text); margin-top:4px;">${subtitulo}</p>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:.75rem; color:var(--theme-sidebar-text); margin-bottom:6px;">Tu enlace del test: <span data-enlace-aliado style="font-family:monospace;">…</span></div>
+        <button class="btn" style="background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.2);" onclick="copiarEnlaceAliado()">🔗 Copiar mi enlace</button>
+      </div>
+    </div>`;
+}
+
+// ── Registrar candidato ──────────────────────────────────────────
 function renderSocioRegistro() {
   return `
-    <div class="page-header" style="background:linear-gradient(to bottom right, var(--theme-sidebar-bg), #7c2d12); color:#fff; padding:24px; border-radius:var(--radius-lg); margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; border-left:4px solid var(--theme-accent);">
-      <div>
-        <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--theme-sidebar-text); margin-bottom:4px;">Panel de Afiliados</div>
-        <h1 style="font-size:1.5rem; font-weight:700; margin:0;">Registrar Candidato</h1>
-        <p style="font-size:0.875rem; color:var(--theme-sidebar-text); margin-top:4px;">Introduce manualmente o carga en masa tus candidatos referidos</p>
-      </div>
-      <div>
-        <button class="btn" style="background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.2);" onclick="showToast('Enlace Copiado', 'Enlace de referido copiado al portapapeles', 'success')">🔗 Copiar Enlace de Afiliado</button>
-      </div>
-    </div>
+    ${cabeceraAliado('Registrar Candidato', 'Registra a tus candidatos uno a uno o en bloque desde Excel. El equipo de JN Palabras revisará cada solicitud.')}
     <div style="display:flex;gap:12px;margin-bottom:24px;">
-      <button class="btn btn-primary" onclick="showTab('tab-manual','tab-masivo')">📝 Registro Manual</button>
-      <button class="btn btn-outline" onclick="showTab('tab-masivo','tab-manual')">📊 Carga Masiva Excel</button>
+      <button class="btn btn-primary" id="btn-tab-manual" onclick="showTab('tab-manual','tab-masivo'); this.className='btn btn-primary'; $('btn-tab-masivo').className='btn btn-outline';">📝 Registro individual</button>
+      <button class="btn btn-outline" id="btn-tab-masivo" onclick="showTab('tab-masivo','tab-manual'); this.className='btn btn-primary'; $('btn-tab-manual').className='btn btn-outline';">📊 Carga masiva (Excel)</button>
     </div>
-    <div id="tab-manual" class="card" style="max-width:680px;">
-      <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">📝 Registro Individual de Candidato</h3></div>
+    <div id="tab-manual" class="card" style="max-width:720px;">
+      <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">📝 Registro individual</h3></div>
       <div class="card-body">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-          <div class="form-group"><label class="form-label">Nombre completo</label><input class="form-input" id="sc-nombre" placeholder="Nombre completo"></div>
-          <div class="form-group"><label class="form-label">País de origen</label><input class="form-input" id="sc-pais" placeholder="Colombia, México..." oninput="updatePhoneCode(this.value, 'sc-tel')"></div>
-          <div class="form-group"><label class="form-label">Especialidad médica</label>
-            <select class="form-select" id="sc-spec">
-              <option>Medicina General</option><option>Cardiología</option><option>Pediatría</option>
-              <option>Anestesiología</option><option>Enfermería UCI</option><option>Neurología</option><option>Otra</option>
-            </select>
-          </div>
-          <div class="form-group"><label class="form-label">Nivel de alemán actual</label>
-            <select class="form-select" id="sc-nivel"><option>Ninguno</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select>
-          </div>
-          <div class="form-group"><label class="form-label">Correo electrónico</label><input class="form-input" type="email" id="sc-email" placeholder="candidato@email.com"></div>
+          <div class="form-group"><label class="form-label">Nombre completo *</label><input class="form-input" id="sc-nombre" placeholder="Nombre y apellidos"></div>
+          <div class="form-group"><label class="form-label">Correo electrónico *</label><input class="form-input" type="email" id="sc-email" placeholder="candidato@email.com"></div>
           <div class="form-group"><label class="form-label">Teléfono / WhatsApp</label><input class="form-input" id="sc-tel" placeholder="+57 300 000 0000"></div>
+          <div class="form-group"><label class="form-label">País de residencia</label><input class="form-input" id="sc-pais" placeholder="Colombia, México..." oninput="updatePhoneCode(this.value, 'sc-tel')"></div>
+          <div class="form-group"><label class="form-label">Profesión</label>
+            <select class="form-select" id="sc-spec">${PROFESIONES_REFERIDO.map(p => `<option>${p}</option>`).join('')}</select>
+          </div>
+          <div class="form-group"><label class="form-label">Nivel de alemán</label>
+            <select class="form-select" id="sc-nivel">${NIVELES_ALEMAN.map(n => `<option>${n}</option>`).join('')}</select>
+          </div>
+          <div class="form-group"><label class="form-label">Edad</label><input class="form-input" type="number" min="18" max="70" id="sc-edad" placeholder="30"></div>
+          <div class="form-group"><label class="form-label">Años de experiencia</label><input class="form-input" type="number" min="0" max="50" id="sc-exp" placeholder="3"></div>
           <div class="form-group" style="grid-column:1/-1;">
-            <label class="form-label">Notas adicionales</label>
-            <textarea class="form-textarea" id="sc-notas" placeholder="Años de experiencia, certificaciones adicionales, disponibilidad..."></textarea>
+            <label class="form-label">Notas para el equipo</label>
+            <textarea class="form-textarea" id="sc-notas" placeholder="Certificaciones, disponibilidad, cómo lo conociste..."></textarea>
           </div>
         </div>
-        <button class="btn btn-primary" style="margin-top:16px;" onclick="registrarCandidatoSocio()">✅ Registrar Candidato</button>
+        <p style="font-size:.8rem;color:var(--slate-500);margin-top:8px;">Si la persona ya estaba registrada en JN Palabras, se mantiene asignada a quien la trajo primero.</p>
+        <button class="btn btn-primary" id="sc-enviar" style="margin-top:12px;" onclick="registrarCandidatoSocio()">✅ Registrar candidato</button>
       </div>
     </div>
-    <div id="tab-masivo" class="card" style="max-width:680px;display:none;">
-      <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">📊 Carga Masiva desde Excel</h3></div>
+    <div id="tab-masivo" class="card" style="max-width:720px;display:none;">
+      <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">📊 Carga masiva desde Excel</h3></div>
       <div class="card-body">
-        <div class="doc-upload-area" onclick="simulateExcelUpload()">
+        <ol style="font-size:.875rem;color:var(--slate-600);line-height:1.8;margin:0 0 16px 18px;">
+          <li>Descarga la plantilla y rellena una fila por candidato (nombre y correo son obligatorios).</li>
+          <li>Sube el archivo: verás una vista previa antes de enviarlo.</li>
+        </ol>
+        <button class="btn btn-outline-gold btn-sm" onclick="descargarPlantillaAliado()">📥 Descargar plantilla Excel</button>
+        <input type="file" id="sc-excel" accept=".xlsx,.xls,.csv" style="display:none;" onchange="leerExcelAliado(this.files[0])">
+        <div class="doc-upload-area" style="margin-top:16px;" onclick="$('sc-excel').click()">
           <div style="font-size:2.5rem;margin-bottom:8px;">📊</div>
-          <div style="font-weight:600;color:var(--slate-700);">Arrastra tu archivo Excel (.xlsx) aquí</div>
+          <div style="font-weight:600;color:var(--slate-700);">Pulsa para elegir tu archivo Excel (.xlsx) o CSV</div>
           <div style="font-size:.8125rem;color:var(--slate-400);margin-top:6px;">Máximo 200 candidatos por archivo</div>
         </div>
-        <div style="margin-top:16px;">
-          <a href="#" class="btn btn-outline-gold btn-sm" onclick="downloadTemplate()">📥 Descargar Plantilla Excel</a>
-        </div>
+        <div id="sc-excel-preview" style="margin-top:16px;"></div>
       </div>
-    </div>
-  `;
+    </div>`;
 }
 
 function showTab(show, hide) {
-  $(show).style.display='block';
-  $(hide).style.display='none';
+  $(show).style.display = 'block';
+  $(hide).style.display = 'none';
 }
 
 async function registrarCandidatoSocio() {
-  const nombre = $('sc-nombre')?.value.trim();
-  const pais   = $('sc-pais')?.value.trim();
-  const spec   = $('sc-spec')?.value;
-  const nivel  = $('sc-nivel')?.value;
-  if (!nombre || !pais) { showToast('Error','Nombre y país son obligatorios.','error'); return; }
-  const socio = DB.getSocioByUsuario(State.currentUser.id);
-  await DB.createCandidato({ nombre, pais, especialidad: spec, nivel_aleman: nivel, estado_proceso:'Lead Nuevo', estado_homologacion:'Pendiente', id_socio: State.currentUser.id, foto: getInitials(nombre), anos_exp: 0 });
-  const superAsesores = DB.getUsuarios().filter(u => (u.roles || []).includes('Super Asesor'));
-  superAsesores.forEach(sa => {
-    DB.addNotificacion({
-      id_usuario_dest: sa.id,
-      tipo: 'Nuevo_Candidato',
-      titulo: '📥 Nuevo Lead de Socio',
-      mensaje: `${State.currentUser.nombre} registró a ${nombre} (${spec} · ${pais}). Pendiente de designar asesor.`
-    });
-  });
-  showToast('✅ Candidato registrado', `${nombre} fue enviado a JN Palabras como Lead Nuevo.`, 'success', 5000);
-  $('sc-nombre').value=''; $('sc-pais').value='';
+  const datos = {
+    nombre: $('sc-nombre')?.value.trim(),
+    correo: $('sc-email')?.value.trim(),
+    telefono: $('sc-tel')?.value.trim(),
+    pais: $('sc-pais')?.value.trim(),
+    especialidad: $('sc-spec')?.value,
+    nivel_aleman: $('sc-nivel')?.value,
+    edad: $('sc-edad')?.value,
+    anos_exp: $('sc-exp')?.value,
+    notas_aliado: $('sc-notas')?.value.trim()
+  };
+  if (!datos.nombre || !datos.correo) { showToast('Faltan datos', 'El nombre y el correo son obligatorios.', 'error'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.correo)) { showToast('Correo no válido', 'Revisa el correo electrónico.', 'error'); return; }
+  const btn = $('sc-enviar'); if (btn) btn.disabled = true;
+  const r = await DB.api('POST', '/api/aliados/referidos', datos);
+  if (btn) btn.disabled = false;
+  if (r.status === 409) { showToast('Ya registrado', r.json?.error || 'Esta persona ya estaba registrada.', 'warning', 7000); return; }
+  if (!r.ok) { showToast('No se pudo registrar', r.json?.error || 'Inténtalo de nuevo.', 'error'); return; }
+  const db = DB.get();
+  if (!db.candidatos) db.candidatos = [];
+  db.candidatos.push(r.json);
+  showToast('✅ Candidato registrado', `${datos.nombre} fue enviado a JN Palabras. Te avisaremos cuando se revise su solicitud.`, 'success', 6000);
+  ['sc-nombre', 'sc-email', 'sc-tel', 'sc-pais', 'sc-edad', 'sc-exp', 'sc-notas'].forEach(id => { if ($(id)) $(id).value = ''; });
 }
 
-function simulateExcelUpload() { showToast('Carga Excel', 'La carga masiva por planilla está disponible en la versión con servidor.', 'info'); }
-function downloadTemplate()     { showToast('Descarga', 'Plantilla Excel disponible para descarga en producción.', 'info'); }
+function descargarPlantillaAliado() {
+  if (typeof XLSX === 'undefined') { showToast('Error', 'No se pudo cargar el generador de Excel. Recarga la página.', 'error'); return; }
+  const ws = XLSX.utils.aoa_to_sheet([
+    COLUMNAS_PLANTILLA.map(c => c[1]),
+    ['María Pérez', 'maria.perez@email.com', '+57 300 000 0000', 'Colombia', 'Enfermero/a', 'B1', 29, 4, 'Disponible desde marzo']
+  ]);
+  ws['!cols'] = COLUMNAS_PLANTILLA.map(() => ({ wch: 24 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Candidatos');
+  XLSX.writeFile(wb, 'Plantilla_candidatos_JN_Palabras.xlsx');
+}
+
+let _filasExcelAliado = [];
+function normalizarCabecera(h) {
+  const t = String(h || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
+  if (t.startsWith('nombre')) return 'nombre';
+  if (t.startsWith('correo') || t.startsWith('email') || t.startsWith('mail')) return 'correo';
+  if (t.startsWith('telefono') || t.startsWith('whatsapp') || t.startsWith('movil')) return 'telefono';
+  if (t.startsWith('pais')) return 'pais';
+  if (t.startsWith('profesion') || t.startsWith('especialidad')) return 'especialidad';
+  if (t.startsWith('nivel') || t.startsWith('aleman')) return 'nivel_aleman';
+  if (t.startsWith('edad')) return 'edad';
+  if (t.startsWith('anos') || t.startsWith('experiencia')) return 'anos_exp';
+  if (t.startsWith('nota')) return 'notas_aliado';
+  return null;
+}
+
+async function leerExcelAliado(file) {
+  const cont = $('sc-excel-preview');
+  if (!file || !cont) return;
+  if (typeof XLSX === 'undefined') { showToast('Error', 'No se pudo cargar el lector de Excel. Recarga la página.', 'error'); return; }
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+    const cab = (filas[0] || []).map(normalizarCabecera);
+    _filasExcelAliado = filas.slice(1)
+      .filter(f => f.some(v => String(v).trim() !== ''))
+      .map(f => { const o = {}; cab.forEach((k, i) => { if (k) o[k] = String(f[i] ?? '').trim(); }); return o; });
+  } catch (e) {
+    showToast('Archivo no válido', 'No se pudo leer el archivo. Usa la plantilla de JN Palabras.', 'error');
+    return;
+  } finally {
+    $('sc-excel').value = '';
+  }
+  if (!_filasExcelAliado.length) { cont.innerHTML = '<p style="color:var(--danger);">El archivo no tiene candidatos.</p>'; return; }
+  if (_filasExcelAliado.length > 200) { cont.innerHTML = `<p style="color:var(--danger);">El archivo tiene ${_filasExcelAliado.length} filas: el máximo es 200.</p>`; _filasExcelAliado = []; return; }
+  const sinDatos = _filasExcelAliado.filter(f => !f.nombre || !f.correo).length;
+  cont.innerHTML = `
+    <div style="font-weight:700;margin-bottom:8px;">${_filasExcelAliado.length} candidato(s) en el archivo${sinDatos ? ` · <span style="color:var(--danger);">${sinDatos} sin nombre o correo (no se registrarán)</span>` : ''}</div>
+    <div class="data-table-wrapper" style="max-height:280px;overflow:auto;">
+      <table class="data-table"><thead><tr><th>Nombre</th><th>Correo</th><th>País</th><th>Profesión</th><th>Alemán</th></tr></thead>
+      <tbody>${_filasExcelAliado.map(f => `<tr><td>${esc(f.nombre) || '<em style="color:var(--danger)">falta</em>'}</td><td>${esc(f.correo) || '<em style="color:var(--danger)">falta</em>'}</td><td>${esc(f.pais)}</td><td>${esc(f.especialidad)}</td><td>${esc(f.nivel_aleman)}</td></tr>`).join('')}</tbody></table>
+    </div>
+    <button class="btn btn-primary" id="sc-excel-enviar" style="margin-top:12px;" onclick="enviarExcelAliado()">📤 Registrar ${_filasExcelAliado.length} candidato(s)</button>`;
+}
+
+async function enviarExcelAliado() {
+  if (!_filasExcelAliado.length) return;
+  const btn = $('sc-excel-enviar'); if (btn) { btn.disabled = true; btn.textContent = 'Registrando…'; }
+  const r = await DB.api('POST', '/api/aliados/referidos/lote', { filas: _filasExcelAliado });
+  if (!r.ok) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Reintentar'; }
+    showToast('No se pudo registrar', r.json?.error || 'Inténtalo de nuevo.', 'error');
+    return;
+  }
+  _filasExcelAliado = [];
+  const { creados, duplicados, errores, resultados } = r.json;
+  const etiqueta = { creado: ['Registrado', 'badge-success'], duplicado: ['Ya estaba registrado', 'badge-warning'], error: ['Error', 'badge-danger'] };
+  $('sc-excel-preview').innerHTML = `
+    <div style="font-weight:700;margin-bottom:8px;">Resultado: ${creados} registrado(s) · ${duplicados} ya registrado(s) · ${errores} con error</div>
+    <div class="data-table-wrapper" style="max-height:280px;overflow:auto;">
+      <table class="data-table"><thead><tr><th>Fila</th><th>Nombre</th><th>Resultado</th></tr></thead>
+      <tbody>${resultados.map(x => `<tr><td>${x.fila}</td><td>${esc(x.nombre)}</td><td><span class="badge ${etiqueta[x.estado][1]}">${etiqueta[x.estado][0]}</span>${x.error ? ` <span style="font-size:.75rem;color:var(--slate-500);">${esc(x.error)}</span>` : ''}</td></tr>`).join('')}</tbody></table>
+    </div>`;
+  showToast('Carga completada', `${creados} candidato(s) registrados.`, creados ? 'success' : 'info');
+  DB.init(true).catch(() => {});
+}
+
+// ── Mis referidos ────────────────────────────────────────────────
+function referidosDelAliado() {
+  return DB.getCandidatosBySocio(State.currentUser.id)
+    .sort((a, b) => String(b.fecha_alta || '').localeCompare(String(a.fecha_alta || '')));
+}
 
 function renderSocioReferidos() {
-  const socio = DB.getSocioByUsuario(State.currentUser.id) || DB.getSocios()[0];
-  const referidos = DB.getCandidatosBySocio(State.currentUser.id);
-  const stageWidth = { 'Lead Nuevo':12, 'Primer contacto / Cualificado (Cold Lead)':12, '1er contacto, reclutamiento':25, 'Suficiencia del idioma':37, 'Entrevista Laboral y firma del contrato':50, 'Procesamiento de visa':62, 'Fase Pre viaje':75, 'En Destino':87, 'Inserción exitosa':100 };
-
+  const referidos = referidosDelAliado();
+  const cuenta = t => referidos.filter(c => estadoReferido(c).txt.startsWith(t)).length;
   return `
-    <div class="page-header">
-      <div><h1 class="page-title">Mis Referidos</h1><p class="page-subtitle">Estado en tiempo real de tus candidatos en el pipeline de JN Palabras</p></div>
-    </div>
-    <div class="grid grid-3" style="margin-bottom:24px;">
+    ${cabeceraAliado('Mis Referidos', 'Estado en tiempo real de tus candidatos en el proceso de JN Palabras')}
+    <div class="grid grid-4" style="margin-bottom:24px;">
       <div class="kpi-card kpi-gold"><div class="kpi-icon">👥</div><div class="kpi-label">Referidos totales</div><div class="kpi-value">${referidos.length}</div></div>
-      <div class="kpi-card kpi-success"><div class="kpi-icon">✅</div><div class="kpi-label">Colocados</div><div class="kpi-value">1</div></div>
-      <div class="kpi-card kpi-info"><div class="kpi-icon">⏳</div><div class="kpi-label">En proceso</div><div class="kpi-value">${referidos.length-1}</div></div>
+      <div class="kpi-card kpi-danger"><div class="kpi-icon">⏳</div><div class="kpi-label">En revisión</div><div class="kpi-value">${cuenta('En revisión')}</div></div>
+      <div class="kpi-card kpi-info"><div class="kpi-icon">🚀</div><div class="kpi-label">En proceso</div><div class="kpi-value">${cuenta('En proceso')}</div></div>
+      <div class="kpi-card kpi-success"><div class="kpi-icon">✅</div><div class="kpi-label">Colocados</div><div class="kpi-value">${cuenta('Colocado')}</div></div>
     </div>
     <div class="card">
       <div class="card-body" style="padding:0;">
-        <div style="display:flex;flex-direction:column;gap:0;">
-          ${referidos.map(c => `
-            <div class="referral-item" style="border-radius:0;border-bottom:1px solid var(--slate-100);">
-              <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${getInitials(c.nombre)}</div>
+        ${referidos.length ? referidos.map(c => {
+          const st = estadoReferido(c);
+          const pct = progresoFase(c.estado_proceso);
+          return `
+            <div class="referral-item" style="border-radius:0;border-bottom:1px solid var(--slate-100);cursor:pointer;" onclick="abrirPerfilReferido('${esc(c.id)}')">
+              <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${esc(getInitials(c.nombre))}</div>
               <div class="referral-info">
-                <div class="referral-name">${c.nombre}</div>
-                <div class="referral-spec">${c.especialidad} · ${c.pais}</div>
+                <div class="referral-name">${esc(c.nombre)}</div>
+                <div class="referral-spec">${esc([c.especialidad, c.pais].filter(Boolean).join(' · '))}</div>
               </div>
               <div class="referral-progress">
-                <div style="font-size:.75rem;font-weight:700;color:var(--slate-700);">${c.estado_proceso}</div>
-                <div class="referral-stage-bar">
-                  <div class="referral-stage-fill" style="width:${stageWidth[c.estado_proceso]||0}%;"></div>
-                </div>
+                <div style="font-size:.75rem;font-weight:700;color:var(--slate-700);">${esc(c.estado_proceso || 'Lead Nuevo')}</div>
+                <div class="referral-stage-bar"><div class="referral-stage-fill" style="width:${pct}%;"></div></div>
               </div>
-              <span class="badge ${c.estado_proceso==='Inserción exitosa'?'badge-success':'badge-slate'}">${stageWidth[c.estado_proceso]||0}%</span>
-            </div>
-          `).join('')}
-        </div>
+              <span class="badge ${st.cls}">${st.txt}</span>
+            </div>`;
+        }).join('') : `
+          <div style="padding:40px;text-align:center;color:var(--slate-500);">
+            <div style="font-size:2rem;margin-bottom:8px;">🤝</div>
+            Aún no tienes referidos. Comparte tu enlace o registra candidatos desde <a href="#" onclick="navigateTo('socio-registro');return false;">Registrar Candidato</a>.
+          </div>`}
       </div>
-    </div>
-  `;
+    </div>`;
+}
+
+function abrirPerfilReferido(id) {
+  const c = DB.getCandidatos().find(x => x.id === id);
+  if (!c) return;
+  const st = estadoReferido(c);
+  const pct = progresoFase(c.estado_proceso);
+  const asesor = c.nombre_asesor || (DB.getUsuarios().find(u => u.id === c.id_asesor) || {}).nombre;
+  const preguntas = (c.detalles_aplicacion && Array.isArray(c.detalles_aplicacion.preguntas_test)) ? c.detalles_aplicacion.preguntas_test : [];
+  const docs = (DB.get().documentos || []).filter(d => d.id_candidato === c.id);
+  const docBadge = e => e === 'Aprobado' ? ['Validado', 'badge-success'] : e === 'Rechazado' ? ['Rechazado', 'badge-danger'] : ['En revisión', 'badge-warning'];
+  const fila = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${k}</span><strong style="text-align:right;">${v ? esc(v) : '—'}</strong></div>`;
+  const html = `
+    <div class="modal-overlay visible open" id="modal-perfil-referido" role="dialog" aria-modal="true" style="z-index:9999;" onclick="if(event.target===this) this.remove()">
+      <div class="modal modal-card" style="max-width:720px;width:95%;max-height:90vh;overflow:auto;border-radius:20px;padding:28px;background:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="avatar" style="background:${getAvatarColor(c.nombre)};width:48px;height:48px;">${esc(getInitials(c.nombre))}</div>
+            <div><h3 style="margin:0;font-size:1.25rem;">${esc(c.nombre)}</h3><div style="font-size:.85rem;color:var(--slate-500);">${esc([c.especialidad, c.pais].filter(Boolean).join(' · '))}</div></div>
+          </div>
+          <button onclick="$('modal-perfil-referido').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#94a3b8;">✕</button>
+        </div>
+        <div style="background:var(--slate-50);border-radius:12px;padding:14px;margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong>${esc(c.estado_proceso || 'Lead Nuevo')}</strong><span class="badge ${st.cls}">${st.txt}</span></div>
+          <div class="referral-stage-bar"><div class="referral-stage-fill" style="width:${pct}%;"></div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+          <div>
+            <h4 style="font-size:.9rem;margin:0 0 6px;">Contacto</h4>
+            ${fila('Correo', c.correo)}${fila('Teléfono', c.telefono)}${fila('País', c.pais)}${fila('Edad', c.edad ? `${c.edad} años` : (c.respuestas_elegibilidad && c.respuestas_elegibilidad.age))}
+            <h4 style="font-size:.9rem;margin:16px 0 6px;">Equipo asignado</h4>
+            ${fila('Asesor', asesor || 'Pendiente de asignar')}${fila('Clínica', c.empresa_asignada_nombre || 'Aún sin clínica')}${fila('Puesto', c.vacante_asignada_titulo)}
+          </div>
+          <div>
+            <h4 style="font-size:.9rem;margin:0 0 6px;">Test de elegibilidad</h4>
+            ${fila('Puntaje', c.puntaje_elegibilidad != null ? `${c.puntaje_elegibilidad} pts` : 'No hizo el test')}
+            ${preguntas.length ? preguntas.map(p => fila(p.pregunta, p.respuesta)).join('') : fila('Nivel de alemán', c.nivel_aleman) + fila('Años de experiencia', c.anos_exp)}
+          </div>
+        </div>
+        <h4 style="font-size:.9rem;margin:20px 0 6px;">Documentos</h4>
+        ${docs.length ? docs.map(d => { const b = docBadge(d.estado); return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span>📄 ${esc(d.categoria || d.nombre)}</span><span class="badge ${b[1]}">${b[0]}</span></div>`; }).join('')
+          : '<p style="font-size:.85rem;color:var(--slate-500);margin:0;">Todavía no ha subido documentos.</p>'}
+        ${c.notas_aliado ? `<h4 style="font-size:.9rem;margin:20px 0 6px;">Tus notas</h4><p style="font-size:.875rem;color:var(--slate-600);white-space:pre-wrap;margin:0;">${esc(c.notas_aliado)}</p>` : ''}
+      </div>
+    </div>`;
+  $('modal-perfil-referido')?.remove();
+  document.body.insertAdjacentHTML('beforeend', html);
+}
+
+// ── Comisiones (vista del aliado) ────────────────────────────────
+function totalesComisiones(coms) {
+  const activas = coms.filter(c => c.estado !== 'Cancelada');
+  const total = activas.reduce((s, c) => s + (Number(c.monto) || 0), 0);
+  const pagado = activas.reduce((s, c) => s + (Number(c.pagado) || 0), 0);
+  return { total, pagado, pendiente: total - pagado };
+}
+
+function tablaTramos(c, editable) {
+  return `
+    <table class="data-table" style="margin:0;">
+      <thead><tr><th>Tramo</th><th>%</th><th>Importe</th><th>Estado</th><th>Fecha de pago</th>${editable ? '<th></th>' : ''}</tr></thead>
+      <tbody>${(c.tramos || []).map(t => `
+        <tr>
+          <td>${esc(t.concepto)}</td><td>${t.porcentaje} %</td>
+          <td style="font-weight:700;">${formatEuros(t.monto, c.moneda)}</td>
+          <td><span class="badge ${t.estado === 'Pagado' ? 'badge-success' : 'badge-warning'}">${t.estado}</span></td>
+          <td>${t.fecha_pago ? formatDateTime(t.fecha_pago) : '—'}${t.referencia_pago ? `<div style="font-size:.75rem;color:var(--slate-500);">Ref: ${esc(t.referencia_pago)}</div>` : ''}</td>
+          ${editable ? `<td>${t.estado === 'Pagado' || c.estado === 'Cancelada' ? '' : `<button class="btn btn-outline btn-sm" onclick="marcarTramoPagado('${esc(c.id)}','${esc(t.id)}')">Marcar pagado</button>`}</td>` : ''}
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
 }
 
 function renderSocioComisiones() {
-  const socio = DB.getSocioByUsuario(State.currentUser.id) || { id: null, comisiones_acumuladas: 0, comisiones_cobradas: 0, comisiones_pendientes: 0 };
-  const coms  = socio.id ? DB.getComisionesBySocio(socio.id) : [];
+  const coms = DB.getComisionesBySocio(State.currentUser.id)
+    .sort((a, b) => String(b.fecha_devengamiento || '').localeCompare(String(a.fecha_devengamiento || '')));
+  const t = totalesComisiones(coms);
+  setTimeout(() => cargarPerfilAliado().then(p => { if ($('socio-pct')) $('socio-pct').textContent = p && p.porcentaje_comision != null ? `${p.porcentaje_comision} %` : 'A convenir'; }), 0);
   return `
-    <div class="page-header">
-      <div><h1 class="page-title">Mis Comisiones</h1><p class="page-subtitle">Transparencia total en tus ganancias por candidatos colocados</p></div>
+    ${cabeceraAliado('Mis Comisiones', 'Tus comisiones por candidato y el estado de pago de cada tramo')}
+    <div class="commission-card" style="background:linear-gradient(135deg,var(--slate-900),var(--slate-800));margin-bottom:24px;">
+      <div style="display:flex;gap:40px;flex-wrap:wrap;">
+        <div><div class="commission-amount">${formatEuros(t.total)}</div><div class="commission-label">Total generado</div></div>
+        <div><div class="commission-amount" style="color:var(--success);">${formatEuros(t.pagado)}</div><div class="commission-label">Cobrado</div></div>
+        <div><div class="commission-amount" style="color:var(--warning);">${formatEuros(t.pendiente)}</div><div class="commission-label">Pendiente de cobro</div></div>
+        <div><div class="commission-amount" style="color:var(--gold-400);" id="socio-pct">…</div><div class="commission-label">Tu % de referencia</div></div>
+      </div>
     </div>
-    <div class="grid grid-3" style="margin-bottom:24px;">
-      <div class="commission-card" style="grid-column:1/-1;background:linear-gradient(135deg,var(--slate-900),var(--slate-800));">
-        <div style="display:flex;gap:40px;flex-wrap:wrap;">
-          <div><div class="commission-amount">${formatCurrency(socio.comisiones_acumuladas)}</div><div class="commission-label">Total Acumulado</div></div>
-          <div><div class="commission-amount" style="color:var(--success);">${formatCurrency(socio.comisiones_cobradas)}</div><div class="commission-label">Cobrado</div></div>
-          <div><div class="commission-amount" style="color:var(--warning);">${formatCurrency(socio.comisiones_pendientes)}</div><div class="commission-label">Pendiente de Cobro</div></div>
-          <div><div class="commission-amount" style="color:var(--gold-400);">${socio.porcentaje}%</div><div class="commission-label">Tu % de Comisión</div></div>
+    ${coms.length ? coms.map(c => `
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <div style="font-weight:700;">${esc(c.candidato || 'Candidato')}${c.empresa ? ` · ${esc(c.empresa)}` : ''}</div>
+            <div style="font-size:.8rem;color:var(--slate-500);">${c.porcentaje} % de ${formatEuros(c.importe_facturado, c.moneda)} facturados · generada el ${formatDateTime(c.fecha_devengamiento)}</div>
+          </div>
+          <div style="text-align:right;"><div style="font-weight:800;color:var(--gold-600);">${formatEuros(c.monto, c.moneda)}</div>
+            <span class="badge ${c.estado === 'Pagada' ? 'badge-success' : c.estado === 'Cancelada' ? 'badge-danger' : 'badge-warning'}">${esc(c.estado)}</span></div>
         </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">💰 Desglose de Comisiones</h3></div>
-      <div class="data-table-wrapper">
-        <table class="data-table">
-          <thead><tr><th>Candidato</th><th>Empresa</th><th>Monto</th><th>Estado</th><th>Devengado</th><th>Pago</th></tr></thead>
-          <tbody>
-            ${coms.map(c => `
-              <tr>
-                <td class="td-name">${c.candidato}</td>
-                <td>${c.empresa}</td>
-                <td style="font-weight:700;color:var(--gold-600);">${formatCurrency(c.monto)}</td>
-                <td><span class="badge ${c.estado==='Pagada'?'badge-success':c.estado==='Devengada'?'badge-warning':'badge-slate'}">${c.estado}</span></td>
-                <td>${formatDateTime(c.fecha_devengamiento)}</td>
-                <td>${c.fecha_pago ? formatDateTime(c.fecha_pago) : 'Pendiente'}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
+        <div class="data-table-wrapper">${tablaTramos(c, false)}</div>
+      </div>`).join('') : `
+      <div class="card"><div class="card-body" style="text-align:center;color:var(--slate-500);padding:40px;">
+        Todavía no tienes comisiones. Se generan cuando el equipo de JN Palabras las registra para uno de tus candidatos.
+      </div></div>`}`;
 }
 
+// ── Caja de herramientas ─────────────────────────────────────────
+const tamanoLegible = b => b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+
 function renderSocioToolkit() {
-  const docs = [
-    { titulo:'Criterios de Elegibilidad JN Palabras 2025', desc:'Guía de requisitos mínimos para candidatos médicos y de enfermería.', tipo:'PDF', icono:'📋' },
-    { titulo:'Guía del Proceso Anerkennung (Homologación)', desc:'Paso a paso del reconocimiento de títulos médicos en Alemania.', tipo:'PDF', icono:'🎓' },
-    { titulo:'Niveles de Alemán Requeridos por Especialidad', desc:'Tabla de referencia rápida A1-C1 + FSP por tipo de centro.', tipo:'PDF', icono:'🗣️' },
-    { titulo:'Kit de Marketing para Agencias', desc:'Logos, banners y plantillas de redes sociales de JN Palabras.', tipo:'ZIP', icono:'🎨' },
-    { titulo:'Contrato Marco de Colaboración', desc:'Plantilla del acuerdo de comisiones y confidencialidad.', tipo:'PDF', icono:'📜' },
-    { titulo:'FAQ: Preguntas Frecuentes de Candidatos', desc:'Las 50 preguntas más comunes de médicos interesados en emigrar a Alemania.', tipo:'PDF', icono:'❓' }
-  ];
+  setTimeout(cargarRecursosAliados, 0);
+  const esAdmin = State.activeRole === 'Admin';
   return `
-    <div class="page-header">
-      <div><h1 class="page-title">Caja de Herramientas</h1><p class="page-subtitle">Recursos oficiales de JN Palabras para captación efectiva en origen</p></div>
-    </div>
-    <div class="grid grid-3">
-      ${docs.map(d => `
-        <div class="card card-hover">
-          <div class="card-body">
-            <div style="font-size:2.25rem;margin-bottom:12px;">${d.icono}</div>
-            <div style="font-size:.9375rem;font-weight:700;color:var(--slate-900);margin-bottom:6px;">${d.titulo}</div>
-            <div style="font-size:.8125rem;color:var(--slate-500);line-height:1.6;margin-bottom:16px;">${d.desc}</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span class="badge badge-slate">${d.tipo}</span>
-              <button class="btn btn-outline-gold btn-sm" onclick="showToast('Descarga','Disponible en producción con servidor de archivos.','info')">⬇️ Descargar</button>
-            </div>
+    ${esAdmin ? `
+      <div class="page-header"><div><h1 class="page-title">Recursos para Aliados</h1><p class="page-subtitle">Documentos que los aliados pueden descargar en su Caja de Herramientas</p></div></div>
+      <div class="card" style="margin-bottom:24px;max-width:720px;">
+        <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">⬆️ Subir recurso</h3></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div class="form-group"><label class="form-label">Título *</label><input class="form-input" id="rec-titulo" placeholder="Guía del proceso de homologación"></div>
+            <div class="form-group"><label class="form-label">Categoría</label>
+              <select class="form-select" id="rec-cat"><option>Guías</option><option>Marketing</option><option>Contratos</option><option>Preguntas frecuentes</option><option>General</option></select></div>
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Descripción</label><input class="form-input" id="rec-desc" placeholder="Para qué sirve este documento"></div>
+            <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Archivo * (PDF, ZIP, imagen…, máx. 18 MB)</label><input class="form-input" type="file" id="rec-archivo"></div>
+          </div>
+          <button class="btn btn-primary" id="rec-subir" onclick="subirRecursoAliados()">⬆️ Subir</button>
+        </div>
+      </div>` : cabeceraAliado('Caja de Herramientas', 'Recursos oficiales de JN Palabras para tu captación')}
+    <div class="grid grid-3" id="lista-recursos"><div style="color:var(--slate-500);">Cargando recursos…</div></div>`;
+}
+
+async function cargarRecursosAliados() {
+  const cont = $('lista-recursos');
+  if (!cont) return;
+  const r = await DB.api('GET', '/api/aliados/recursos');
+  if (!r.ok) { cont.innerHTML = '<div style="color:var(--danger);">No se pudieron cargar los recursos.</div>'; return; }
+  const esAdmin = State.activeRole === 'Admin';
+  const iconos = { PDF: '📋', ZIP: '🗂️', PNG: '🎨', JPG: '🎨', JPEG: '🎨', DOCX: '📝', DOC: '📝', XLSX: '📊', PPTX: '📽️', MP4: '🎬' };
+  cont.innerHTML = r.json.length ? r.json.map(d => `
+    <div class="card card-hover">
+      <div class="card-body">
+        <div style="font-size:2.25rem;margin-bottom:12px;">${iconos[d.tipo] || '📄'}</div>
+        <div style="font-size:.7rem;text-transform:uppercase;color:var(--slate-400);margin-bottom:4px;">${esc(d.categoria)}</div>
+        <div style="font-size:.9375rem;font-weight:700;color:var(--slate-900);margin-bottom:6px;">${esc(d.titulo)}</div>
+        <div style="font-size:.8125rem;color:var(--slate-500);line-height:1.6;margin-bottom:16px;">${esc(d.descripcion)}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span class="badge badge-slate">${esc(d.tipo)} · ${tamanoLegible(d.tamano || 0)}</span>
+          <div style="display:flex;gap:6px;">
+            ${esAdmin ? `<button class="btn btn-outline btn-sm" onclick="borrarRecursoAliados('${esc(d.id)}')">🗑️</button>` : ''}
+            <button class="btn btn-outline-gold btn-sm" onclick="descargarRecursoAliados('${esc(d.id)}')">⬇️ Descargar</button>
           </div>
         </div>
-      `).join('')}
+      </div>
+    </div>`).join('') : `<div style="color:var(--slate-500);grid-column:1/-1;">${esAdmin ? 'Aún no hay recursos. Sube el primero con el formulario de arriba.' : 'El equipo de JN Palabras aún no ha publicado recursos. Vuelve pronto.'}</div>`;
+}
+
+async function descargarRecursoAliados(id) {
+  showToast('Descargando', 'Preparando el archivo…', 'info', 2000);
+  const r = await DB.api('GET', `/api/aliados/recursos/${encodeURIComponent(id)}`);
+  if (!r.ok || !r.json || !r.json.archivo) { showToast('Error', 'No se pudo descargar el archivo.', 'error'); return; }
+  const blob = await (await fetch(r.json.archivo)).blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = r.json.nombre_archivo || 'recurso';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function subirRecursoAliados() {
+  const titulo = $('rec-titulo')?.value.trim();
+  const file = $('rec-archivo')?.files[0];
+  if (!titulo || !file) { showToast('Faltan datos', 'Indica un título y elige un archivo.', 'error'); return; }
+  if (file.size > 18 * 1048576) { showToast('Archivo muy grande', 'El máximo es 18 MB.', 'error'); return; }
+  const btn = $('rec-subir'); btn.disabled = true; btn.textContent = 'Subiendo…';
+  const archivo = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(file); });
+  const r = await DB.api('POST', '/api/aliados/recursos', {
+    titulo, descripcion: $('rec-desc')?.value.trim(), categoria: $('rec-cat')?.value, nombre_archivo: file.name, archivo
+  });
+  btn.disabled = false; btn.textContent = '⬆️ Subir';
+  if (!r.ok) { showToast('No se pudo subir', r.json?.error || 'Inténtalo de nuevo.', 'error'); return; }
+  showToast('Recurso publicado', `${titulo} ya está disponible para los aliados.`, 'success');
+  ['rec-titulo', 'rec-desc', 'rec-archivo'].forEach(i => { if ($(i)) $(i).value = ''; });
+  cargarRecursosAliados();
+}
+
+async function borrarRecursoAliados(id) {
+  if (!confirm('¿Borrar este recurso? Los aliados dejarán de verlo.')) return;
+  const r = await DB.api('DELETE', `/api/aliados/recursos/${encodeURIComponent(id)}`);
+  if (!r.ok) { showToast('Error', 'No se pudo borrar.', 'error'); return; }
+  cargarRecursosAliados();
+}
+
+// ── Mi perfil de aliado (enlace y datos de cobro) ────────────────
+const CAMPOS_COBRO_FORM = [
+  ['razon_social', 'Razón social o nombre fiscal'], ['id_fiscal', 'ID fiscal (NIF, RUC, RFC…)'], ['pais_fiscal', 'País fiscal'],
+  ['direccion', 'Dirección fiscal'], ['titular', 'Titular de la cuenta'], ['banco', 'Banco'], ['iban', 'IBAN o número de cuenta'], ['swift', 'SWIFT / BIC']
+];
+
+function renderSocioPerfil() {
+  setTimeout(cargarPerfilAliadoPantalla, 0);
+  return `
+    ${cabeceraAliado('Mi Perfil', 'Tus datos de aliado, tu enlace y tus datos para el cobro de comisiones')}
+    <div class="grid grid-2" style="align-items:start;">
+      <div class="card">
+        <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">🤝 Mis datos de aliado</h3></div>
+        <div class="card-body" id="perfil-aliado-datos">Cargando…</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">🏦 Datos de cobro</h3></div>
+        <div class="card-body">
+          <p style="font-size:.8rem;color:var(--slate-500);margin-top:0;">Solo tú y el administrador de JN Palabras pueden ver estos datos.</p>
+          ${CAMPOS_COBRO_FORM.map(([k, l]) => `<div class="form-group"><label class="form-label">${l}</label><input class="form-input" id="cobro-${k}" autocomplete="off"></div>`).join('')}
+          <button class="btn btn-primary" id="cobro-guardar" onclick="guardarCobroAliado()">💾 Guardar datos de cobro</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function cargarPerfilAliadoPantalla() {
+  const [p, cobro] = await Promise.all([cargarPerfilAliado(true), DB.api('GET', '/api/aliados/yo/cobro')]);
+  const cont = $('perfil-aliado-datos');
+  if (cont) {
+    cont.innerHTML = p ? `
+      ${[['Nombre', p.nombre], ['Agencia', p.nombre_agencia], ['Correo', p.correo], ['Teléfono', p.telefono], ['País de operación', p.pais_operacion], ['% de comisión de referencia', p.porcentaje_comision != null ? `${p.porcentaje_comision} %` : 'A convenir']]
+        .map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${k}</span><strong>${esc(v || '—')}</strong></div>`).join('')}
+      <div style="margin-top:16px;font-size:.8rem;color:var(--slate-500);">Tu enlace del test de elegibilidad</div>
+      <div style="display:flex;gap:8px;margin-top:6px;"><input class="form-input" readonly value="${esc(p.enlace)}" style="font-family:monospace;font-size:.8rem;"><button class="btn btn-outline btn-sm" onclick="copiarEnlaceAliado()">Copiar</button></div>
+      <p style="font-size:.75rem;color:var(--slate-500);">Para cambiar tus datos de aliado, escribe al equipo de JN Palabras.</p>` : '<span style="color:var(--danger);">No se pudo cargar tu perfil.</span>';
+  }
+  if (cobro.ok && cobro.json) CAMPOS_COBRO_FORM.forEach(([k]) => { if ($(`cobro-${k}`)) $(`cobro-${k}`).value = cobro.json[k] || ''; });
+}
+
+async function guardarCobroAliado() {
+  const datos = {};
+  CAMPOS_COBRO_FORM.forEach(([k]) => { datos[k] = $(`cobro-${k}`)?.value.trim() || ''; });
+  const btn = $('cobro-guardar'); btn.disabled = true;
+  const r = await DB.api('PUT', '/api/aliados/yo/cobro', datos);
+  btn.disabled = false;
+  if (r.ok) showToast('Datos guardados', 'Tus datos de cobro se guardaron correctamente.', 'success');
+  else showToast('Error', r.json?.error || 'No se pudieron guardar.', 'error');
+}
+
+// ── Comisiones (gestión: Admin y Super Asesor) ───────────────────
+let _aliadosEquipo = [];
+async function cargarAliadosEquipo() {
+  const r = await DB.api('GET', '/api/aliados');
+  _aliadosEquipo = r.ok ? r.json : [];
+  return _aliadosEquipo;
+}
+
+function renderAdminComisiones() {
+  setTimeout(pintarComisionesEquipo, 0);
+  return `
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div><h1 class="page-title">Comisiones de Aliados</h1><p class="page-subtitle">Comisiones por candidato: % sobre lo facturado por JN Palabras, pagadas por tramos</p></div>
+      <button class="btn btn-primary" onclick="abrirModalComision()">➕ Nueva comisión</button>
     </div>
-  `;
+    <div id="comisiones-equipo">Cargando aliados…</div>`;
+}
+
+async function pintarComisionesEquipo() {
+  const cont = $('comisiones-equipo');
+  if (!cont) return;
+  const aliados = await cargarAliadosEquipo();
+  const esAdmin = State.activeRole === 'Admin';
+  const todas = DB.get().comisiones || [];
+  if (!aliados.length) { cont.innerHTML = '<div class="card"><div class="card-body" style="color:var(--slate-500);">No hay aliados. Créalos en Gestión de Usuarios con el rol "Socio".</div></div>'; return; }
+  cont.innerHTML = aliados.map(a => {
+    const coms = todas.filter(c => c.id_socio === a.id);
+    const t = totalesComisiones(coms);
+    const nRef = DB.getCandidatosBySocio(a.id).length;
+    return `
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">🤝 ${esc(a.nombre_agencia || a.nombre)}</div>
+            <div style="font-size:.8125rem;color:var(--slate-500);">${esc([a.nombre, a.pais_operacion].filter(Boolean).join(' · '))} · ${a.porcentaje_comision != null ? `${a.porcentaje_comision} % de referencia` : 'sin % de referencia'} · ${nRef} referido(s)</div>
+          </div>
+          <div style="display:flex;gap:16px;align-items:center;">
+            <div style="text-align:center;"><div style="font-weight:800;color:var(--gold-600);">${formatEuros(t.total)}</div><div style="font-size:.7rem;color:var(--slate-500);">Generado</div></div>
+            <div style="text-align:center;"><div style="font-weight:800;color:var(--success);">${formatEuros(t.pagado)}</div><div style="font-size:.7rem;color:var(--slate-500);">Pagado</div></div>
+            <div style="text-align:center;"><div style="font-weight:800;color:var(--danger);">${formatEuros(t.pendiente)}</div><div style="font-size:.7rem;color:var(--slate-500);">Pendiente</div></div>
+            ${esAdmin ? `<button class="btn btn-outline btn-sm" onclick="verCobroAliado('${esc(a.id)}')">🏦 Datos de cobro</button>` : ''}
+            <button class="btn btn-outline-gold btn-sm" onclick="abrirModalComision('${esc(a.id)}')">➕ Comisión</button>
+          </div>
+        </div>
+        ${coms.length ? coms.map(c => `
+          <div style="padding:12px 20px;border-top:1px solid var(--slate-100);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+              <div><strong>${esc(c.candidato)}</strong>${c.empresa ? ` · ${esc(c.empresa)}` : ''}
+                <span style="font-size:.8rem;color:var(--slate-500);"> — ${c.porcentaje} % de ${formatEuros(c.importe_facturado, c.moneda)} = <strong>${formatEuros(c.monto, c.moneda)}</strong></span></div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span class="badge ${c.estado === 'Pagada' ? 'badge-success' : c.estado === 'Cancelada' ? 'badge-danger' : 'badge-warning'}">${esc(c.estado)}</span>
+                ${c.estado !== 'Cancelada' && c.estado !== 'Pagada' ? `<button class="btn btn-outline btn-sm" onclick="cancelarComision('${esc(c.id)}')">Cancelar</button>` : ''}
+              </div>
+            </div>
+            <div class="data-table-wrapper">${tablaTramos(c, true)}</div>
+          </div>`).join('') : '<div style="padding:12px 20px;border-top:1px solid var(--slate-100);font-size:.85rem;color:var(--slate-500);">Sin comisiones todavía.</div>'}
+      </div>`;
+  }).join('');
+}
+
+function filaTramoHtml(t = {}) {
+  return `
+    <div class="tramo-fila" style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-bottom:8px;">
+      <input class="form-input tramo-concepto" placeholder="Concepto (p. ej. Firma de contrato)" value="${esc(t.concepto || '')}">
+      <input class="form-input tramo-pct" type="number" min="0" max="100" step="0.01" placeholder="%" value="${t.porcentaje ?? ''}" oninput="actualizarResumenComision()">
+      <button class="btn btn-outline btn-sm" onclick="this.parentElement.remove(); actualizarResumenComision();">✕</button>
+    </div>`;
+}
+
+async function abrirModalComision(idAliado = '') {
+  if (!_aliadosEquipo.length) await cargarAliadosEquipo();
+  const html = `
+    <div class="modal-overlay visible open" id="modal-comision" role="dialog" aria-modal="true" style="z-index:9999;" onclick="if(event.target===this) this.remove()">
+      <div class="modal modal-card" style="max-width:640px;width:95%;max-height:90vh;overflow:auto;border-radius:20px;padding:28px;background:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <h3 style="margin:0;">💰 Nueva comisión</h3>
+          <button onclick="$('modal-comision').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#94a3b8;">✕</button>
+        </div>
+        <div class="form-group"><label class="form-label">Aliado *</label>
+          <select class="form-select" id="com-aliado" onchange="rellenarCandidatosComision()">
+            <option value="">Elige un aliado</option>
+            ${_aliadosEquipo.map(a => `<option value="${esc(a.id)}" ${a.id === idAliado ? 'selected' : ''}>${esc(a.nombre_agencia || a.nombre)}</option>`).join('')}
+          </select></div>
+        <div class="form-group"><label class="form-label">Candidato referido *</label><select class="form-select" id="com-candidato"></select></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group"><label class="form-label">Importe facturado por JN (€) *</label><input class="form-input" type="number" min="0" step="0.01" id="com-facturado" oninput="actualizarResumenComision()"></div>
+          <div class="form-group"><label class="form-label">% de comisión *</label><input class="form-input" type="number" min="0" max="100" step="0.01" id="com-pct" oninput="actualizarResumenComision()"></div>
+        </div>
+        <div class="form-group"><label class="form-label">Notas internas</label><input class="form-input" id="com-notas" placeholder="Nº de factura, acuerdo…"></div>
+        <label class="form-label">Tramos de pago (deben sumar 100 %)</label>
+        <div id="com-tramos">${filaTramoHtml({ concepto: 'Firma de contrato', porcentaje: 50 })}${filaTramoHtml({ concepto: 'Llegada a Alemania', porcentaje: 50 })}</div>
+        <button class="btn btn-outline btn-sm" onclick="$('com-tramos').insertAdjacentHTML('beforeend', filaTramoHtml()); actualizarResumenComision();">➕ Añadir tramo</button>
+        <div id="com-resumen" style="margin-top:16px;padding:12px;background:var(--slate-50);border-radius:10px;font-size:.875rem;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+          <button class="btn btn-outline" onclick="$('modal-comision').remove()">Cancelar</button>
+          <button class="btn btn-primary" id="com-guardar" onclick="guardarNuevaComision()">💾 Crear comisión</button>
+        </div>
+      </div>
+    </div>`;
+  $('modal-comision')?.remove();
+  document.body.insertAdjacentHTML('beforeend', html);
+  rellenarCandidatosComision();
+}
+
+function rellenarCandidatosComision() {
+  const idAliado = $('com-aliado')?.value;
+  const a = _aliadosEquipo.find(x => x.id === idAliado);
+  const cands = idAliado ? DB.getCandidatosBySocio(idAliado) : [];
+  $('com-candidato').innerHTML = cands.length
+    ? cands.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}${c.empresa_asignada_nombre ? ` · ${esc(c.empresa_asignada_nombre)}` : ''} (${esc(c.estado_proceso || '')})</option>`).join('')
+    : `<option value="">${idAliado ? 'Este aliado no tiene referidos' : 'Elige primero un aliado'}</option>`;
+  if (a && a.porcentaje_comision != null && !$('com-pct').value) $('com-pct').value = a.porcentaje_comision;
+  actualizarResumenComision();
+}
+
+function leerTramosComision() {
+  return Array.from(document.querySelectorAll('#com-tramos .tramo-fila')).map((f, i) => ({
+    id: `t${i + 1}`,
+    concepto: f.querySelector('.tramo-concepto').value.trim() || `Tramo ${i + 1}`,
+    porcentaje: Number(f.querySelector('.tramo-pct').value) || 0
+  }));
+}
+
+function actualizarResumenComision() {
+  const el = $('com-resumen');
+  if (!el) return;
+  const facturado = Number($('com-facturado')?.value) || 0;
+  const pct = Number($('com-pct')?.value) || 0;
+  const monto = facturado * pct / 100;
+  const tramos = leerTramosComision();
+  const suma = tramos.reduce((s, t) => s + t.porcentaje, 0);
+  el.innerHTML = `Comisión total: <strong>${formatEuros(monto)}</strong><br>
+    ${tramos.map(t => `${esc(t.concepto)}: ${formatEuros(monto * t.porcentaje / 100)}`).join(' · ')}<br>
+    <span style="color:${Math.abs(suma - 100) < 0.01 ? 'var(--success)' : 'var(--danger)'};">Los tramos suman ${Math.round(suma * 100) / 100} %</span>`;
+}
+
+async function guardarNuevaComision() {
+  const idAliado = $('com-aliado').value;
+  const cand = DB.getCandidatos().find(c => c.id === $('com-candidato').value);
+  const tramos = leerTramosComision();
+  const suma = tramos.reduce((s, t) => s + t.porcentaje, 0);
+  if (!idAliado || !cand) { showToast('Faltan datos', 'Elige el aliado y el candidato.', 'error'); return; }
+  if (!(Number($('com-facturado').value) > 0) || !(Number($('com-pct').value) > 0)) { showToast('Faltan datos', 'Indica el importe facturado y el %.', 'error'); return; }
+  if (Math.abs(suma - 100) > 0.01) { showToast('Tramos incorrectos', 'Los tramos deben sumar 100 %.', 'error'); return; }
+  const btn = $('com-guardar'); btn.disabled = true;
+  const r = await DB.guardarComision({
+    id: 'com-' + Date.now(),
+    id_socio: idAliado,
+    id_candidato: cand.id,
+    candidato: cand.nombre,
+    empresa: cand.empresa_asignada_nombre || '',
+    importe_facturado: Number($('com-facturado').value),
+    porcentaje: Number($('com-pct').value),
+    notas: $('com-notas').value.trim(),
+    tramos
+  });
+  btn.disabled = false;
+  if (!r.ok) { showToast('No se pudo crear', r.json?.error || 'Inténtalo de nuevo.', 'error'); return; }
+  $('modal-comision').remove();
+  showToast('Comisión creada', `Se avisó al aliado por correo y en la plataforma.`, 'success');
+  pintarComisionesEquipo();
+}
+
+async function marcarTramoPagado(idComision, idTramo) {
+  const c = (DB.get().comisiones || []).find(x => x.id === idComision);
+  if (!c) return;
+  const t = c.tramos.find(x => x.id === idTramo);
+  const ref = prompt(`Marcar como pagado el tramo "${t.concepto}" (${formatEuros(t.monto, c.moneda)}).\nReferencia del pago (opcional):`, '');
+  if (ref === null) return;
+  const hoy = new Date().toISOString().split('T')[0];
+  const r = await DB.guardarComision({ ...c, tramos: c.tramos.map(x => x.id === idTramo ? { ...x, estado: 'Pagado', fecha_pago: hoy, referencia_pago: ref.trim() } : x) });
+  if (!r.ok) { showToast('No se pudo guardar', r.json?.error || 'Inténtalo de nuevo.', 'error'); }
+  else showToast('Tramo pagado', 'Se avisó al aliado del pago.', 'success');
+  pintarComisionesEquipo();
+}
+
+async function cancelarComision(idComision) {
+  const c = (DB.get().comisiones || []).find(x => x.id === idComision);
+  if (!c || !confirm(`¿Cancelar la comisión de ${c.candidato}? Los tramos pendientes no se pagarán.`)) return;
+  const r = await DB.guardarComision({ ...c, estado: 'Cancelada' });
+  if (!r.ok) showToast('No se pudo cancelar', r.json?.error || 'Inténtalo de nuevo.', 'error');
+  pintarComisionesEquipo();
+}
+
+async function verCobroAliado(idAliado) {
+  const a = _aliadosEquipo.find(x => x.id === idAliado) || {};
+  const r = await DB.api('GET', `/api/aliados/${encodeURIComponent(idAliado)}/cobro`);
+  if (!r.ok) { showToast('Error', 'No se pudieron cargar los datos de cobro.', 'error'); return; }
+  const d = r.json || {};
+  const vacio = !CAMPOS_COBRO_FORM.some(([k]) => d[k]);
+  const html = `
+    <div class="modal-overlay visible open" id="modal-cobro-aliado" role="dialog" aria-modal="true" style="z-index:9999;" onclick="if(event.target===this) this.remove()">
+      <div class="modal modal-card" style="max-width:520px;width:95%;border-radius:20px;padding:28px;background:#fff;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <h3 style="margin:0;">🏦 Datos de cobro · ${esc(a.nombre_agencia || a.nombre || '')}</h3>
+          <button onclick="$('modal-cobro-aliado').remove()" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#94a3b8;">✕</button>
+        </div>
+        ${vacio ? '<p style="color:var(--slate-500);">El aliado aún no ha rellenado sus datos de cobro.</p>'
+          : CAMPOS_COBRO_FORM.map(([k, l]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${l}</span><strong style="text-align:right;">${esc(d[k] || '—')}</strong></div>`).join('')}
+      </div>
+    </div>`;
+  $('modal-cobro-aliado')?.remove();
+  document.body.insertAdjacentHTML('beforeend', html);
 }
 
 // ──────────────────────────────────────────────────────────────────
@@ -11787,7 +12260,8 @@ async function submitRegistration(e) {
       location: locText,
       marital: maritalText
     },
-    detalles_aplicacion: detallesAplicacion
+    detalles_aplicacion: detallesAplicacion,
+    ref: refAliadoGuardado() || undefined
   });
 
   // Con sesión se notifica desde aquí; sin sesión (web pública) lo hace el servidor.
@@ -11814,7 +12288,31 @@ async function submitRegistration(e) {
 // ──────────────────────────────────────────────────────────────────
 // INIT
 // ──────────────────────────────────────────────────────────────────
+// Enlace de un aliado (?ref=CÓDIGO): se recuerda 30 días para atribuirle la solicitud del test.
+const REF_KEY = 'jnp_ref';
+function capturarRefAliado() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref');
+    if (!ref || !/^[a-z0-9]{4,16}$/i.test(ref)) return false;
+    localStorage.setItem(REF_KEY, JSON.stringify({ codigo: ref.toLowerCase(), hasta: Date.now() + 30 * 864e5 }));
+    params.delete('ref');
+    const q = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
+    return true;
+  } catch (e) { return false; }
+}
+function refAliadoGuardado() {
+  try {
+    const r = JSON.parse(localStorage.getItem(REF_KEY) || 'null');
+    if (r && r.codigo && r.hasta > Date.now()) return r.codigo;
+    localStorage.removeItem(REF_KEY);
+  } catch (e) { }
+  return null;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  const llegaPorEnlaceAliado = capturarRefAliado();
   // Enlace de correo para crear/restablecer contraseña: #restablecer=TOKEN
   const resetMatch = window.location.hash.match(/^#restablecer=(.+)$/);
   let resetToken = null;
@@ -11825,6 +12323,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   await DB.init();
   if (resetToken) setTimeout(() => showSetPasswordModal(resetToken), 400);
+  // Quien llega por el enlace de un aliado va directo al test de elegibilidad.
+  if (llegaPorEnlaceAliado && !DB.getSession() && typeof openApplicationOffcanvas === 'function') {
+    setTimeout(() => openApplicationOffcanvas(), 600);
+  }
 
   const session = DB.getSession();
   const rawHash = window.location.hash.replace('#', '').trim();
@@ -12689,8 +13191,8 @@ const _windowExports = {
   selectMatchCand, selectMatchVac, ejecutarMatch, notificarAsesorRiesgo,
   guardarCalif, registrarExamen, subirMaterial, simulateUpload,
   playVideo, solicitarEntrevista, confirmarEntrevista, toggleVacante, deleteVacante,
-  crearVacante, setStars, enviarFeedback, registrarCandidatoSocio, simulateExcelUpload,
-  downloadTemplate, openCVForCandidate, switchCVTab, saveCVForm, selectCandidateForCV,
+  crearVacante, setStars, enviarFeedback, registrarCandidatoSocio,
+  openCVForCandidate, switchCVTab, saveCVForm, selectCandidateForCV,
   createNewCandidateCV, printLebenslauf, handleCvPhotoUpload, addWerdegangItem,
   removeWerdegangItem, addAusbildungItem, removeAusbildungItem, addSprachenItem,
   removeSprachenItem

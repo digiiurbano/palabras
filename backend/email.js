@@ -156,7 +156,40 @@ ${boton(enlace, 'Crear nueva contraseña')}
   });
 }
 
+/** 5. Acceso de un aliado (lo crea el Admin). */
+function correoAccesoAliado({ correo, nombre, enlaceContrasena, enlaceReferido }) {
+  return enviarCorreo({
+    to: correo,
+    subject: 'Tu acceso como aliado de JN Palabras',
+    html: layout('¡Bienvenido/a como aliado!', `
+<p>Hola ${esc(nombre)},</p>
+<p>Ya tienes tu cuenta de <strong>aliado</strong> en JN Palabras. Desde tu panel podrás registrar candidatos, seguir su proceso y consultar tus comisiones.</p>
+<p>Para entrar, crea tu contraseña con el siguiente botón. El enlace es personal y caduca en 7 días.</p>
+${boton(enlaceContrasena, 'Crear mi contraseña')}
+<p>Tu usuario es: <strong>${esc(correo)}</strong></p>
+${enlaceReferido ? `<p>Tu enlace personal para compartir el test de elegibilidad es:<br><a href="${esc(enlaceReferido)}">${esc(enlaceReferido)}</a></p>` : ''}
+<p>Un saludo,<br>El equipo de JN Palabras</p>`),
+    text: `Hola ${nombre},\n\nYa tienes tu cuenta de aliado en JN Palabras.\nCrea tu contraseña aquí (caduca en 7 días): ${enlaceContrasena}\nUsuario: ${correo}\n${enlaceReferido ? 'Tu enlace de referido: ' + enlaceReferido + '\n' : ''}\nEl equipo de JN Palabras`
+  });
+}
+
+/** 6. Aviso al aliado sobre sus referidos o sus comisiones. */
+function correoAvisoAliado({ correo, nombre, asunto, titulo, parrafos = [] }) {
+  return enviarCorreo({
+    to: correo,
+    subject: `${asunto} – JN Palabras`,
+    html: layout(titulo, `
+<p>Hola ${esc(nombre)},</p>
+${parrafos.map(p => `<p>${esc(p)}</p>`).join('\n')}
+${boton(appUrl() + '/#login', 'Abrir mi panel de aliado')}
+<p>Un saludo,<br>El equipo de JN Palabras</p>`),
+    text: `Hola ${nombre},\n\n${parrafos.join('\n')}\n\nPanel: ${appUrl()}/#login\n\nEl equipo de JN Palabras`
+  });
+}
+
 module.exports = {
+  correoAccesoAliado,
+  correoAvisoAliado,
   appUrl,
   correoValido,
   emailConfigurado,

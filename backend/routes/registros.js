@@ -12,6 +12,7 @@ const { STAFF_ROLES, requireAuth, hasRole } = require('../auth');
 const store = require('../store');
 const DB = require('../database.js');
 const Permisos = require('../permisos');
+const Aliados = require('../aliados');
 
 // Alcance de datos de quien pregunta (ver permisos.js).
 async function alcanceDe(req) {
@@ -190,7 +191,7 @@ router.get('/colecciones/:col', requireAuth, manejar(async (req, res) => {
   const lista = await repo.list();
   if (Permisos.esStaff(req)) return res.json(lista);
   const a = await alcanceDe(req);
-  res.json(lista.filter(r => Permisos.veRegistro(a, req.params.col, r)));
+  res.json(lista.filter(r => Permisos.veRegistro(a, req.params.col, r)).map(r => Permisos.vistaRegistro(a, req.params.col, r)));
 }));
 
 // Crea el registro si no existe; si existe exige `version` (409 si otra persona lo cambió).
@@ -207,13 +208,26 @@ router.put('/colecciones/:col/:id', requireAuth, elegirJson, manejar(async (req,
       return res.status(403).json({ error: 'No tienes permisos para guardar este registro' });
     }
   }
+  let cambios = cambiosDe(req.body);
+  const esComision = req.params.col === 'comisiones';
+  if (esComision) {
+    // Las comisiones solo las gestionan Admin y Super Asesor; los importes se recalculan aquí.
+    if (!hasRole(req, ...MODERADORES)) return res.status(403).json({ error: 'Solo Admin o Super Asesor gestionan comisiones' });
+    const error = Aliados.validarComision({ ...(actual || {}), ...cambios });
+    if (error) return res.status(400).json({ error });
+    cambios = Aliados.normalizarComision({ ...(actual || {}), ...cambios });
+    ['id', 'version', 'creado_por', 'actualizado_por', 'creado_en', 'actualizado_en'].forEach(k => delete cambios[k]);
+  }
   if (!actual) {
-    const { registro } = await repo.insert({ ...cambiosDe(req.body), id: req.params.id }, yo(req));
+    const { registro } = await repo.insert({ ...cambios, id: req.params.id }, yo(req));
+    if (esComision) Aliados.alCambiarComision(null, registro).catch(() => {});
     return res.status(201).json(registro);
   }
   const version = exigirVersion(req, res);
   if (version === null) return;
-  res.json(await repo.update(actual.id, cambiosDe(req.body), { version, usuario: yo(req) }));
+  const guardado = await repo.update(actual.id, cambios, { version, usuario: yo(req) });
+  if (esComision) Aliados.alCambiarComision(actual, guardado).catch(() => {});
+  res.json(guardado);
 }));
 
 router.delete('/colecciones/:col/:id', requireAuth, manejar(async (req, res) => {
@@ -223,6 +237,9 @@ router.delete('/colecciones/:col/:id', requireAuth, manejar(async (req, res) => 
   if (!actual) return res.status(404).json({ error: 'Registro no encontrado' });
   if (!Permisos.esStaff(req) && !Permisos.veRegistro(await alcanceDe(req), req.params.col, actual)) {
     return res.status(404).json({ error: 'Registro no encontrado' });
+  }
+  if (req.params.col === 'comisiones' && !hasRole(req, ...MODERADORES)) {
+    return res.status(403).json({ error: 'Solo Admin o Super Asesor gestionan comisiones' });
   }
   if (actual.creado_por !== yo(req) && !hasRole(req, ...STAFF_ROLES)) {
     return res.status(403).json({ error: 'No tienes permisos para borrar este registro' });
@@ -241,7 +258,7 @@ async function estadoPorRegistro(req, alcance = null) {
   };
   for (const c of store.COLECCIONES) {
     const lista = await store.colecciones[c].list();
-    out[c] = a ? lista.filter(r => Permisos.veRegistro(a, c, r)) : lista;
+    out[c] = a ? lista.filter(r => Permisos.veRegistro(a, c, r)).map(r => Permisos.vistaRegistro(a, c, r)) : lista;
   }
   return out;
 }

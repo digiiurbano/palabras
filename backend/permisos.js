@@ -4,7 +4,8 @@
  * El equipo (Admin, Super Asesor, Asesor) ve y edita todo. El resto solo lo suyo:
  * - Candidato: su ficha, sus documentos, sus inscripciones, matchings y entrevistas.
  * - Empresa:   su empresa, sus vacantes y los candidatos presentados a ella.
- * - Socio:     su ficha de socio, sus comisiones y los candidatos que refirió.
+ * - Socio:     su ficha de socio, sus comisiones, los candidatos que refirió (sin notas internas)
+ *              y el estado de los documentos de esos candidatos (sin los archivos).
  * - Profesor:  candidatos (solo lectura), grupos, materiales, inscripciones y calificaciones.
  * De los usuarios, quien no es del equipo solo ve su propia cuenta y el nombre del equipo.
  */
@@ -100,6 +101,34 @@ function veCandidato(a, c) {
   return a.propios.has(c.id) || a.empresaVe.has(c.id) || a.socioVe.has(c.id);
 }
 
+// Lo que un aliado ve de sus referidos: contacto, test, fase, asesor y clínica (sin notas internas).
+const CAMPOS_VISTA_ALIADO = [
+  'id', 'nombre', 'correo', 'telefono', 'pais', 'edad', 'especialidad', 'nivel_aleman', 'anos_exp', 'foto',
+  'estado_solicitud', 'estado_proceso', 'estado_homologacion', 'puntaje_elegibilidad', 'respuestas_elegibilidad',
+  'id_asesor', 'nombre_asesor', 'id_empresa_asignada', 'empresa_asignada_nombre', 'vacante_asignada_titulo',
+  'fecha_alta', 'fecha_aprobacion', 'id_socio', 'origen', 'notas_aliado', 'detalles_aplicacion', '_documentos_status'
+];
+
+/** Recorta la ficha según quién la mira (el candidato propio y el equipo la ven completa). */
+function vistaCandidato(a, c) {
+  if (!c || a.staff || a.propios.has(c.id) || a.empresaVe.has(c.id) || a.roles.includes('Profesor')) return c;
+  if (!a.socioVe.has(c.id)) return c;
+  const out = {};
+  CAMPOS_VISTA_ALIADO.forEach(k => { if (c[k] !== undefined) out[k] = c[k]; });
+  return out;
+}
+
+// De los documentos de un referido, el aliado ve el estado, nunca el archivo.
+const CAMPOS_DOC_ALIADO = ['id', 'id_candidato', 'nombre', 'categoria', 'tipo', 'estado', 'fecha', 'version'];
+
+/** Recorta un registro de colección según quién lo mira. */
+function vistaRegistro(a, col, r) {
+  if (!r || a.staff || col !== 'documentos' || a.propios.has(r.id_candidato)) return r;
+  const out = {};
+  CAMPOS_DOC_ALIADO.forEach(k => { if (r[k] !== undefined) out[k] = r[k]; });
+  return out;
+}
+
 function veEmpresa(a, e) {
   return Boolean(e) && (a.staff || a.empresasVisibles.has(e.id));
 }
@@ -111,7 +140,7 @@ function veRegistro(a, col, r) {
   const profesor = a.roles.includes('Profesor');
   const candidatoPropio = r.id_candidato && a.propios.has(r.id_candidato);
   switch (col) {
-    case 'documentos': return Boolean(candidatoPropio);
+    case 'documentos': return Boolean(candidatoPropio) || Boolean(r.id_candidato && a.socioVe.has(r.id_candidato));
     case 'grupos':
     case 'materiales': return profesor || a.roles.includes('Candidato');
     case 'inscripciones':
@@ -133,6 +162,8 @@ function puedeEscribirRegistro(a, col, anterior, nuevo) {
   const permitido = a.roles.some(r => (ESCRITURA[r] || []).includes(col));
   if (!permitido) return false;
   if (anterior && !veRegistro(a, col, anterior)) return false;
+  // Un aliado ve los documentos de sus referidos, pero solo el propio candidato los sube.
+  if (col === 'documentos' && !a.propios.has((nuevo && nuevo.id_candidato) || (anterior && anterior.id_candidato))) return false;
   return veRegistro(a, col, { ...(anterior || {}), ...nuevo });
 }
 
@@ -153,6 +184,6 @@ function cambiosPermitidosCandidato(a, cambios) {
 }
 
 module.exports = {
-  esStaff, yo, alcance, veCandidato, veEmpresa, veRegistro, puedeEscribirRegistro,
+  esStaff, yo, alcance, veCandidato, vistaCandidato, vistaRegistro, CAMPOS_VISTA_ALIADO, veEmpresa, veRegistro, puedeEscribirRegistro,
   usuariosVisibles, usuarioBasico, cambiosPermitidosCandidato, CAMPOS_CANDIDATO_SOLO_EQUIPO
 };

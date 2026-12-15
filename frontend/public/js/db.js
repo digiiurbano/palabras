@@ -484,7 +484,8 @@ const DB = {
           if (remoteUser && remoteUser.id) {
             const idx = db.usuarios.findIndex(u => u.correo && u.correo.toLowerCase() === localUser.correo.toLowerCase());
             if (idx !== -1) {
-              db.usuarios[idx] = { ...db.usuarios[idx], ...remoteUser };
+              const { _correo_acceso, ...remoteSinMeta } = remoteUser;
+              db.usuarios[idx] = { ...db.usuarios[idx], ...remoteSinMeta };
               this.save(db);
             }
             return remoteUser;
@@ -1640,6 +1641,39 @@ const DB = {
     db.matchings.push(nuevo);
     this.save(db);
     return nuevo;
+  },
+
+  /** Llamada directa a la API: devuelve { ok, status, json }. */
+  async api(method, path, body) {
+    if (!API_URL) return { ok: false, status: 0, json: { error: 'Sin conexión con el servidor' } };
+    try {
+      const res = await fetch(`${API_URL}${path}`, {
+        method,
+        headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+        body: body !== undefined ? JSON.stringify(body) : undefined
+      });
+      let json = null;
+      try { json = await res.json(); } catch (e) { }
+      return { ok: res.ok, status: res.status, json };
+    } catch (e) {
+      return { ok: false, status: 0, json: { error: 'Sin conexión con el servidor' } };
+    }
+  },
+
+  /** Guarda una comisión (el servidor recalcula importes) y actualiza la copia local. */
+  async guardarComision(c) {
+    const db = this.get();
+    if (!Array.isArray(db.comisiones)) db.comisiones = [];
+    const previa = db.comisiones.find(x => x.id === c.id);
+    const r = await this.api('PUT', `/api/colecciones/comisiones/${encodeURIComponent(c.id)}`, previa ? { ...c, version: previa.version } : c);
+    const guardada = r.ok ? r.json : (r.status === 409 && r.json ? r.json.actual : null);
+    if (guardada) {
+      const i = db.comisiones.findIndex(x => x.id === guardada.id);
+      if (i !== -1) db.comisiones[i] = guardada; else db.comisiones.push(guardada);
+      if (this._snap) { if (!this._snap.comisiones) this._snap.comisiones = {}; this._snap.comisiones[guardada.id] = JSON.parse(JSON.stringify(guardada)); }
+      try { localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(this.data)); } catch (e) { }
+    }
+    return r;
   },
 
   // ── SOCIOS ────────────────────────────────────────────────────
