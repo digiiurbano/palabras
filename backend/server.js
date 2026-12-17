@@ -487,8 +487,8 @@ app.delete('/api/empresas/:id', requireRole(...STAFF_ROLES), async (req, res) =>
 // Full state endpoint (retrocompatibilidad)
 app.get('/api/db', async (req, res) => {
   try {
+    if (!req.auth) return res.json(publicState(await DB.getPublicoAsync()));
     const data = await DB.getAsync();
-    if (!req.auth) return res.json(publicState(data));
     const limpio = sanitizeState(data);
     // Notas, notificaciones y colecciones salen del almacén por registro (filtradas por usuario).
     if (Permisos.esStaff(req)) return res.json({ ...limpio, ...(await estadoPorRegistro(req)) });

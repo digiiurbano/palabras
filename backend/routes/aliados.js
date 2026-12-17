@@ -38,7 +38,8 @@ function manejar(fn) {
 }
 
 function perfilPublico(u) {
-  const s = u.socio_data || {};
+  // Los datos de la agencia vienen en socio_data (PostgreSQL) o en el propio usuario (almacén local).
+  const s = { ...u, ...(u.socio_data || {}) };
   return {
     id: u.id,
     nombre: u.nombre,
@@ -47,6 +48,8 @@ function perfilPublico(u) {
     pais_operacion: s.pais_operacion || null,
     telefono: s.telefono || null,
     porcentaje_comision: s.porcentaje_comision != null ? Number(s.porcentaje_comision) : null,
+    activo: u.activo !== false,
+    fecha_alta: u.fecha_creacion || null,
     codigo: Aliados.codigoDe(u.id),
     enlace: Aliados.enlaceDe(u.id)
   };

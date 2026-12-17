@@ -252,14 +252,16 @@ router.delete('/colecciones/:col/:id', requireAuth, manejar(async (req, res) => 
 async function estadoPorRegistro(req, alcance = null) {
   await store.asegurarEsquema();
   const a = Permisos.esStaff(req) ? null : (alcance || await alcanceDe(req));
-  const out = {
-    notas: await store.notas.list(puedeLeerTodasNotas(req) ? {} : { creado_por: yo(req) }),
-    notificaciones: await store.notificaciones.list({ id_usuario_dest: yo(req) })
-  };
-  for (const c of store.COLECCIONES) {
-    const lista = await store.colecciones[c].list();
-    out[c] = a ? lista.filter(r => Permisos.veRegistro(a, c, r)).map(r => Permisos.vistaRegistro(a, c, r)) : lista;
-  }
+  // Todas las consultas a la vez: cada una es un viaje de ida y vuelta a la base de datos.
+  const [notas, notificaciones, ...listas] = await Promise.all([
+    store.notas.list(puedeLeerTodasNotas(req) ? {} : { creado_por: yo(req) }),
+    store.notificaciones.list({ id_usuario_dest: yo(req) }),
+    ...store.COLECCIONES.map(c => store.colecciones[c].list())
+  ]);
+  const out = { notas, notificaciones };
+  store.COLECCIONES.forEach((c, i) => {
+    out[c] = a ? listas[i].filter(r => Permisos.veRegistro(a, c, r)).map(r => Permisos.vistaRegistro(a, c, r)) : listas[i];
+  });
   return out;
 }
 

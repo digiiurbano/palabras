@@ -757,6 +757,7 @@ const SIDEBAR_MENUS = {
     { id:'admin-candidatos',  icon: getIcon('Candidato'),label:'Todos los Candidatos' },
     { id:'admin-vacantes',    icon: getIcon('briefcase'),label:'Bolsa de Empleo (Stellenportal)' },
     { id:'admin-empresas',    icon: getIcon('Empresa'),  label:'Empresas / Clínicas'  },
+    { id:'admin-aliados',     icon: getIcon('handshake'),  label:'Aliados'              },
     { id:'admin-comisiones',  icon: getIcon('coins'),    label:'Comisiones Aliados'   },
     { id:'admin-recursos',    icon: getIcon('briefcase'),label:'Recursos para Aliados' },
     { id:'admin-cms',         icon: getIcon('fileText'), label:'CMS Web Pública'      },
@@ -769,6 +770,7 @@ const SIDEBAR_MENUS = {
     { id:'super-asesores',    icon: getIcon('network'),  label:'Equipo de Asesores'   },
     { id:'super-candidatos',  icon: getIcon('Candidato'),label:'Todos los Candidatos' },
     { id:'super-matching',    icon: getIcon('search'),   label:'Matching IA'          },
+    { id:'super-aliados',     icon: getIcon('handshake'),  label:'Aliados'              },
     { id:'super-comisiones',  icon: getIcon('coins'),    label:'Comisiones Aliados'   },
   ],
   Asesor: [
@@ -945,6 +947,7 @@ async function renderDashboard(rol, view = null) {
     'admin-cms':        renderAdminCms,
     'admin-comisiones': renderAdminComisiones,
     'admin-recursos':   renderSocioToolkit,
+    'admin-aliados':    renderAliadosEquipo,
     'admin-empresas':   renderAdminEmpresas,
     // Super Asesor
     'super-leads':      renderSuperLeads,
@@ -953,6 +956,7 @@ async function renderDashboard(rol, view = null) {
     'super-candidatos': renderAdminCandidatos,
     'super-matching':   renderAsesorMatching,
     'super-comisiones': renderAdminComisiones,
+    'super-aliados':    renderAliadosEquipo,
     // Asesor
     'asesor-dashboard':   renderAsesorDashboard,
     'asesor-kanban':      renderAsesorKanban,
@@ -11565,6 +11569,158 @@ async function guardarAltaCandidato() {
   if (vista) navigateTo(vista);
 }
 
+// ── Aliados (vista del equipo: Admin y Super Asesor) ─────────────
+let _aliadoAbierto = null; // perfil que se abre al cargar la sección (al volver de la ficha de un candidato o desde Comisiones)
+
+function resumenReferidos(cands) {
+  const n = t => cands.filter(c => estadoReferido(c).txt.startsWith(t)).length;
+  return { total: cands.length, revision: n('En revisión'), proceso: n('En proceso'), colocados: n('Colocado'), descartados: n('Descartado') };
+}
+
+function renderAliadosEquipo() {
+  setTimeout(pintarAliadosEquipo, 0);
+  return `<div id="aliados-equipo">Cargando aliados…</div>`;
+}
+
+async function pintarAliadosEquipo() {
+  const cont = $('aliados-equipo');
+  if (!cont) return;
+  await cargarAliadosEquipo();
+  const abrir = _aliadoAbierto;
+  _aliadoAbierto = null; // solo una vez: el menú "Aliados" siempre muestra la lista
+  if (abrir && _aliadosEquipo.some(a => a.id === abrir)) return pintarPerfilAliado(abrir);
+  const todas = DB.get().comisiones || [];
+  cont.innerHTML = `
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div><h1 class="page-title">Aliados</h1><p class="page-subtitle">Agencias y personas que refieren candidatos a JN Palabras</p></div>
+      ${State.activeRole === 'Admin' ? `<button class="btn btn-primary" onclick="navigateTo('admin-users')">➕ Nuevo aliado (Gestión de Usuarios)</button>` : ''}
+    </div>
+    ${_aliadosEquipo.length ? `
+    <div class="card"><div class="data-table-wrapper"><table class="data-table">
+      <thead><tr><th>Aliado</th><th>País</th><th>Referidos</th><th>En revisión</th><th>En proceso</th><th>Colocados</th><th>Comisiones</th><th style="text-align:right;">Acciones</th></tr></thead>
+      <tbody>${_aliadosEquipo.map(a => {
+        const r = resumenReferidos(DB.getCandidatosBySocio(a.id));
+        const t = totalesComisiones(todas.filter(c => c.id_socio === a.id));
+        return `
+          <tr style="cursor:pointer;" onclick="verPerfilAliado('${esc(a.id)}')">
+            <td><div style="display:flex;align-items:center;gap:10px;">
+              <div class="avatar" style="background:${getAvatarColor(a.nombre)}">${esc(getInitials(a.nombre_agencia || a.nombre))}</div>
+              <div><div style="font-weight:700;">${esc(a.nombre_agencia || a.nombre)}</div><div style="font-size:.78rem;color:var(--slate-500);">${esc(a.nombre)} · ${esc(a.correo)}</div></div>
+            </div></td>
+            <td>${esc(a.pais_operacion || '—')}</td>
+            <td style="font-weight:700;">${r.total}</td><td>${r.revision}</td><td>${r.proceso}</td><td>${r.colocados}</td>
+            <td>${formatEuros(t.total)}<div style="font-size:.75rem;color:var(--slate-500);">${formatEuros(t.pendiente)} pendiente</div></td>
+            <td style="text-align:right;"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); verPerfilAliado('${esc(a.id)}')">Ver perfil</button></td>
+          </tr>`;
+      }).join('')}</tbody>
+    </table></div></div>` : `<div class="card"><div class="card-body" style="color:var(--slate-500);">Aún no hay aliados. Se crean en Gestión de Usuarios con el rol "Socio".</div></div>`}`;
+}
+
+function verPerfilAliado(id) {
+  const vistaAliados = State.activeRole === 'Admin' ? 'admin-aliados' : 'super-aliados';
+  if (!$('aliados-equipo')) { _aliadoAbierto = id; navigateTo(vistaAliados); return; }
+  pintarPerfilAliado(id);
+  window.scrollTo(0, 0);
+}
+
+function volverListaAliados() {
+  _aliadoAbierto = null;
+  pintarAliadosEquipo();
+}
+
+function abrirCandidatoDesdeAliado(id) {
+  if (!DB.getCandidatoById(id)) { showToast('Aviso', 'No se encontró la ficha del candidato.', 'warning'); return; }
+  const actual = document.querySelector('#aliados-equipo [data-aliado]');
+  _aliadoAbierto = actual ? actual.dataset.aliado : null; // al volver de la ficha, reabre este perfil
+  openCandidateDetail(id);
+}
+
+function pintarPerfilAliado(id) {
+  const cont = $('aliados-equipo');
+  const a = _aliadosEquipo.find(x => x.id === id);
+  if (!cont || !a) return;
+  const esAdmin = State.activeRole === 'Admin';
+  const cands = DB.getCandidatosBySocio(id).sort((x, y) => String(y.fecha_alta || '').localeCompare(String(x.fecha_alta || '')));
+  const r = resumenReferidos(cands);
+  const coms = (DB.get().comisiones || []).filter(c => c.id_socio === id);
+  const t = totalesComisiones(coms);
+  const dato = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${k}</span><strong style="text-align:right;word-break:break-all;">${v ? esc(v) : '—'}</strong></div>`;
+  const asesorDe = c => c.nombre_asesor || (DB.getUsuarios().find(u => u.id === c.id_asesor) || {}).nombre || 'Sin asignar';
+  cont.innerHTML = `
+    <button class="btn btn-outline btn-sm" style="margin-bottom:16px;" data-aliado="${esc(a.id)}" onclick="volverListaAliados()">← Todos los aliados</button>
+    <div class="page-header" style="background:linear-gradient(to bottom right, var(--theme-sidebar-bg), #7c2d12); color:#fff; padding:24px; border-radius:var(--radius-lg); margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div class="avatar" style="width:56px;height:56px;font-size:1.2rem;background:rgba(255,255,255,.15);">${esc(getInitials(a.nombre_agencia || a.nombre))}</div>
+        <div>
+          <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--theme-sidebar-text);">Perfil de aliado</div>
+          <h1 style="font-size:1.5rem;font-weight:700;margin:0;">${esc(a.nombre_agencia || a.nombre)}</h1>
+          <div style="font-size:.875rem;color:var(--theme-sidebar-text);">${esc([a.nombre, a.pais_operacion].filter(Boolean).join(' · '))}${a.activo === false ? ' · <strong>Cuenta desactivada</strong>' : ''}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${esAdmin ? `<button class="btn" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);" onclick="verCobroAliado('${esc(a.id)}')">🏦 Datos de cobro</button>` : ''}
+        <button class="btn" style="background:var(--gold-500);color:var(--wine-900);font-weight:700;" onclick="abrirModalComision('${esc(a.id)}')">➕ Comisión</button>
+      </div>
+    </div>
+    <div class="grid grid-4" style="margin-bottom:24px;">
+      <div class="kpi-card kpi-gold"><div class="kpi-icon">👥</div><div class="kpi-label">Candidatos agregados</div><div class="kpi-value">${r.total}</div></div>
+      <div class="kpi-card kpi-danger"><div class="kpi-icon">⏳</div><div class="kpi-label">En revisión</div><div class="kpi-value">${r.revision}</div></div>
+      <div class="kpi-card kpi-info"><div class="kpi-icon">🚀</div><div class="kpi-label">En proceso</div><div class="kpi-value">${r.proceso}</div></div>
+      <div class="kpi-card kpi-success"><div class="kpi-icon">✅</div><div class="kpi-label">Colocados</div><div class="kpi-value">${r.colocados}</div></div>
+    </div>
+    <div class="grid grid-2" style="align-items:start;margin-bottom:24px;">
+      <div class="card">
+        <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">🤝 Datos del aliado</h3></div>
+        <div class="card-body">
+          ${dato('Contacto', a.nombre)}${dato('Correo', a.correo)}${dato('Teléfono', a.telefono)}${dato('País de operación', a.pais_operacion)}
+          ${dato('% de comisión de referencia', a.porcentaje_comision != null ? `${a.porcentaje_comision} %` : '')}
+          ${dato('Aliado desde', a.fecha_alta ? formatDateTime(String(a.fecha_alta).split('T')[0]) : '')}
+          ${dato('Descartados', String(r.descartados))}
+          <div style="margin-top:14px;font-size:.8rem;color:var(--slate-500);">Enlace del test de este aliado</div>
+          <div style="display:flex;gap:8px;margin-top:6px;"><input class="form-input" readonly value="${esc(a.enlace)}" style="font-family:monospace;font-size:.8rem;">
+            <button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('${esc(a.enlace)}').then(()=>showToast('Copiado','Enlace copiado.','success'))">Copiar</button></div>
+          ${esAdmin ? `<button class="btn btn-outline btn-sm" style="margin-top:14px;" onclick="editUser('${esc(a.id)}')">✏️ Editar datos del aliado</button>` : ''}
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">💰 Comisiones</h3></div>
+        <div class="card-body">
+          <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px;">
+            <div><div style="font-size:1.25rem;font-weight:800;color:var(--gold-600);">${formatEuros(t.total)}</div><div style="font-size:.75rem;color:var(--slate-500);">Generado</div></div>
+            <div><div style="font-size:1.25rem;font-weight:800;color:var(--success);">${formatEuros(t.pagado)}</div><div style="font-size:.75rem;color:var(--slate-500);">Pagado</div></div>
+            <div><div style="font-size:1.25rem;font-weight:800;color:var(--danger);">${formatEuros(t.pendiente)}</div><div style="font-size:.75rem;color:var(--slate-500);">Pendiente</div></div>
+          </div>
+          ${coms.length ? coms.map(c => `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--slate-100);font-size:.85rem;">
+              <span>${esc(c.candidato)}</span><span><strong>${formatEuros(c.monto, c.moneda)}</strong> <span class="badge ${c.estado === 'Pagada' ? 'badge-success' : c.estado === 'Cancelada' ? 'badge-danger' : 'badge-warning'}">${esc(c.estado)}</span></span></div>`).join('')
+            : '<p style="font-size:.85rem;color:var(--slate-500);margin:0;">Sin comisiones todavía.</p>'}
+          <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="navigateTo('${State.activeRole === 'Admin' ? 'admin-comisiones' : 'super-comisiones'}')">Gestionar comisiones →</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <h3 style="font-size:1rem;font-weight:700;margin:0;">👥 Candidatos de este aliado (${r.total})</h3>
+        ${r.total ? `<div class="search-bar" style="max-width:260px;"><span class="search-bar-icon">🔍</span><input class="form-input" placeholder="Buscar candidato..." oninput="filterTable(this,'aliado-cands-body')"></div>` : ''}
+      </div>
+      ${r.total ? `<div class="data-table-wrapper"><table class="data-table">
+        <thead><tr><th>Candidato</th><th>Profesión</th><th>Alemán</th><th>Puntaje</th><th>Fase</th><th>Estado</th><th>Asesor</th><th>Alta</th><th>Origen</th></tr></thead>
+        <tbody id="aliado-cands-body">${cands.map(c => {
+          const st = estadoReferido(c);
+          return `<tr style="cursor:pointer;" onclick="abrirCandidatoDesdeAliado('${esc(c.id)}')" title="Abrir ficha del candidato">
+            <td><div style="font-weight:700;">${esc(c.nombre)}</div><div style="font-size:.75rem;color:var(--slate-500);">${esc([c.correo, c.pais].filter(Boolean).join(' · '))}</div></td>
+            <td>${esc(c.especialidad || '—')}</td><td>${esc(c.nivel_aleman || '—')}</td>
+            <td>${c.puntaje_elegibilidad != null ? `${c.puntaje_elegibilidad} pts` : '—'}</td>
+            <td style="font-size:.8rem;">${esc(c.estado_proceso || 'Lead Nuevo')}</td>
+            <td><span class="badge ${st.cls}">${st.txt}</span></td>
+            <td style="font-size:.8rem;">${esc(asesorDe(c))}</td>
+            <td style="font-size:.8rem;">${c.fecha_alta ? formatDateTime(String(c.fecha_alta).split('T')[0]) : '—'}</td>
+            <td style="font-size:.75rem;color:var(--slate-500);">${esc(c.origen === 'Enlace de aliado' ? 'Enlace' : c.origen === 'Aliado' ? 'Registro del aliado' : (c.origen || '—'))}</td>
+          </tr>`;
+        }).join('')}</tbody></table></div>`
+        : '<div class="card-body" style="color:var(--slate-500);">Este aliado todavía no ha agregado candidatos.</div>'}
+    </div>`;
+}
+
 // ── Comisiones (gestión: Admin y Super Asesor) ───────────────────
 let _aliadosEquipo = [];
 async function cargarAliadosEquipo() {
@@ -11598,7 +11754,7 @@ async function pintarComisionesEquipo() {
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div>
-            <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">🤝 ${esc(a.nombre_agencia || a.nombre)}</div>
+            <div style="font-size:1rem;font-weight:700;color:var(--slate-900);cursor:pointer;" onclick="verPerfilAliado('${esc(a.id)}')" title="Ver perfil del aliado">🤝 ${esc(a.nombre_agencia || a.nombre)} <span style="font-size:.75rem;font-weight:600;color:var(--gold-600);">Ver perfil →</span></div>
             <div style="font-size:.8125rem;color:var(--slate-500);">${esc([a.nombre, a.pais_operacion].filter(Boolean).join(' · '))} · ${a.porcentaje_comision != null ? `${a.porcentaje_comision} % de referencia` : 'sin % de referencia'} · ${nRef} referido(s)</div>
           </div>
           <div style="display:flex;gap:16px;align-items:center;">
@@ -13264,6 +13420,7 @@ const _windowExports = {
   marcarNotifLeidas, showTab, filterBlindCards, openRegistrationModal,
   editUser, saveUser, deleteUser, createUser, filterTable, saveCms,
   toggleKanbanView, guardarNuevoCandidato, abrirNuevoCandidato, guardarAltaCandidato, openCandidateDetail,
+  verPerfilAliado, volverListaAliados, abrirCandidatoDesdeAliado,
   renderCandidateProfilePage, closeCandidateProfile, exportCandidateProfilePDF,
   openEditCandidateModal, saveCandidateProfileEdit, quickSendMessage,
   quickScheduleInterview, quickUploadDocForCandidate, openUploadDocModal,

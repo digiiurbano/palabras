@@ -250,14 +250,31 @@ const DB = {
     return memoryDB;
   },
 
+  /** Solo lo que ve un visitante sin sesión (vacantes): una única consulta. */
+  async getPublicoAsync() {
+    const db = this.get();
+    if (isPostgresConfigured()) {
+      try {
+        const vacRes = await query('SELECT * FROM vacantes;');
+        return { ...db, vacantes: vacRes.rows.length ? vacRes.rows : db.vacantes };
+      } catch (err) {
+        console.warn('⚠️ Fallback a in-memory por error consultando vacantes:', err.message);
+      }
+    }
+    return db;
+  },
+
   async getAsync() {
     const db = this.get();
     if (isPostgresConfigured()) {
       try {
-        const usersRes = await query('SELECT id, nombre, correo, roles, avatar_url AS avatar, activo, fecha_creacion FROM usuarios;');
-        const candRes = await query('SELECT * FROM candidatos;');
-        const empRes = await query('SELECT * FROM empresas;');
-        const vacRes = await query('SELECT * FROM vacantes;');
+        // En paralelo: la base de datos está lejos del servidor y cada consulta cuesta un viaje de ida y vuelta.
+        const [usersRes, candRes, empRes, vacRes] = await Promise.all([
+          query('SELECT id, nombre, correo, roles, avatar_url AS avatar, activo, fecha_creacion FROM usuarios;'),
+          query('SELECT * FROM candidatos;'),
+          query('SELECT * FROM empresas;'),
+          query('SELECT * FROM vacantes;')
+        ]);
         
         return {
           ...db,
