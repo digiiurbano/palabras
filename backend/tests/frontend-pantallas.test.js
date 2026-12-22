@@ -78,3 +78,22 @@ test('createCandidato devuelve null y explica el motivo si no llega al servidor'
   assert.equal(await caido.createCandidato(datos), null);
   assert.match(caido.errorCandidato, /servidor/);
 });
+
+test('las empresas solo se dan por guardadas si el servidor lo confirma', async () => {
+  const sinRed = dbCon(async () => { throw new Error('sin red'); });
+  const antes = sinRed.getEmpresas().length;
+  assert.equal(await sinRed.createEmpresa({ nombre_clinica: 'K' }), null);
+  assert.equal(await sinRed.enviarSolicitudHospital({ nombre_clinica: 'K' }), null);
+  assert.equal(await sinRed.deleteEmpresa('x'), false);
+  assert.match(sinRed.errorEmpresa, /conexión/);
+  assert.equal(sinRed.getEmpresas().length, antes);
+});
+
+test('la importación reconoce los títulos de la plantilla de Excel', () => {
+  const e = dbCon(async () => { })._filaAEmpresa({ Nombre_Clinica: 'Klinikum', Tipo_Centro: 'T', Bundesland: 'Bayern', Ciudad: 'Ulm', Contacto_Nombre: 'C', Cargo: 'HR', Email_Contacto: 'a@b.de', Telefono: 49, Camas: '220', Vacantes: '15', Especialidades: 'UCI, OP', Nivel_Aleman: 'B2', Notas: 'n' });
+  assert.deepEqual(JSON.parse(JSON.stringify(e)), { nombre_clinica: 'Klinikum', tipo_centro: 'T', region_alemania: 'Bayern', ciudad: 'Ulm', contacto_nombre: 'C', contacto_cargo: 'HR', correo_contacto: 'a@b.de', telefono: '49', numero_camas: '220', plazas_solicitadas: '15', especialidades_requeridas: ['UCI', 'OP'], nivel_aleman_solicitado: 'B2', notas: 'n' });
+});
+
+test('el nombre de la clínica (llega del formulario público) no se pinta como HTML', () => {
+  assert.doesNotMatch(MAIN, /innerHTML = `[^`<]*\$\{emp\.nombre/);
+});

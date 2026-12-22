@@ -1725,6 +1725,8 @@ let _b2bSearchTerm = '';
 let _b2bFilterRegion = 'todas';
 let _b2bFilterEtapa = 'todas';
 let _currentB2BCRMEmpresaId = null;
+let _guardandoEmpresa = false; // evita guardar dos veces con un doble clic
+let _versionEmpresaEditada = null;
 let _currentB2BSpeechTab = 'apertura';
 let _b2bCurrentPage = 1;
 const _b2bPageSize = 25;
@@ -2160,8 +2162,12 @@ function renderB2BTableHTML(empresas) {
   `;
 }
 
-function quickMoveEmpresaEtapa(id, nuevaEtapa) {
-  DB.updateEmpresa(id, { etapa_b2b: nuevaEtapa });
+async function quickMoveEmpresaEtapa(id, nuevaEtapa) {
+  if (!(await DB.updateEmpresa(id, { etapa_b2b: nuevaEtapa }))) {
+    showToast('No se pudo mover', DB.errorEmpresa, 'error', 7000);
+    renderDashboard(State.activeRole, State.currentSidebar);
+    return;
+  }
   showToast('Etapa Actualizada', `La clínica se movió a "${nuevaEtapa}".`, 'success');
   renderDashboard(State.activeRole, State.currentSidebar);
 }
@@ -2339,7 +2345,7 @@ function updateB2BCRMModalView() {
   }
 
   // Pre-llenar campos del formulario
-  $('b2b-log-etapa').value = emp.etapa_b2b || '1er Contacto / Llamada';
+  ponerEnSelect('b2b-log-etapa', emp.etapa_b2b || '1er Contacto / Llamada');
 
   // Render Historial
   const timeline = $('b2b-crm-timeline-list');
@@ -2365,7 +2371,7 @@ function updateB2BCRMModalView() {
   }
 }
 
-function saveB2BCRMInteraction() {
+async function saveB2BCRMInteraction() {
   if (!_currentB2BCRMEmpresaId) return;
   const tipo = $('b2b-log-tipo')?.value;
   const resultado = $('b2b-log-resultado')?.value;
@@ -2378,21 +2384,18 @@ function saveB2BCRMInteraction() {
     return;
   }
 
-  DB.addInteraccionEmpresa(_currentB2BCRMEmpresaId, {
-    asesor: State.session?.nombre || 'Asesor B2B',
-    tipo,
-    resultado,
-    nueva_etapa: nuevaEtapa,
-    notas,
-    proxima_cita: proximaCita || null
-  });
+  const interaccion = { tipo, resultado, nueva_etapa: nuevaEtapa, notas, proxima_cita: proximaCita || null };
+  const plazas = parseInt($('b2b-log-plazas')?.value, 10);
+  if (!isNaN(plazas)) interaccion.plazas_solicitadas = plazas;
 
-  const vacantesStr = $('b2b-log-plazas')?.value?.trim();
-  const updateData = { etapa_b2b: nuevaEtapa };
-  if (vacantesStr !== '' && vacantesStr !== undefined && !isNaN(parseInt(vacantesStr, 10))) {
-    updateData.plazas_solicitadas = parseInt(vacantesStr, 10);
+  if (_guardandoEmpresa) return;
+  _guardandoEmpresa = true;
+  const guardada = await DB.addInteraccionEmpresa(_currentB2BCRMEmpresaId, interaccion);
+  _guardandoEmpresa = false;
+  if (!guardada) {
+    showToast('No se guardó la llamada', `${DB.errorEmpresa} Tu nota sigue en el formulario.`, 'error', 8000);
+    return;
   }
-  DB.updateEmpresa(_currentB2BCRMEmpresaId, updateData);
 
   if (proximaCita) {
     const emp = DB.getEmpresaById(_currentB2BCRMEmpresaId);
@@ -2714,7 +2717,7 @@ function openEmpresaDetailModal(id) {
   const emp = DB.getEmpresaById(id);
   if (!emp) return;
 
-  $('med-title').innerHTML = `🏥 ${emp.nombre_clinica || emp.nombre}`;
+  $('med-title').textContent = `🏥 ${emp.nombre_clinica || emp.nombre}`;
   const specs = Array.isArray(emp.especialidades_requeridas) ? emp.especialidades_requeridas.join(', ') : (emp.especialidades_requeridas || 'Salud');
   const plazas = parseInt(emp.plazas_solicitadas || emp.plazas || 0, 10);
 
@@ -2838,6 +2841,14 @@ function openNewEmpresaModal() {
 }
 window.openNewEmpresaModal = openNewEmpresaModal;
 
+// Pone un valor en un <select>; si no está entre las opciones (p. ej. viene de Excel) lo añade,
+// para que guardar la ficha no lo borre.
+function ponerEnSelect(id, valor) {
+  const sel = $(id);
+  if (![...sel.options].some(o => o.value === valor)) sel.add(new Option(valor, valor));
+  sel.value = valor;
+}
+
 function openEditEmpresaModal(id) {
   ensureB2BModalsInDOM();
   const emp = DB.getEmpresaById(id);
@@ -2845,9 +2856,10 @@ function openEditEmpresaModal(id) {
 
   $('mef-title').innerHTML = '✏️ Editar Ficha de Empresa';
   $('mef-id').value = emp.id;
+  _versionEmpresaEditada = emp.version;
   $('mef-nombre').value = emp.nombre_clinica || emp.nombre || '';
-  $('mef-tipo').value = emp.tipo_centro || emp.tipo || 'Klinikum Regional';
-  $('mef-region').value = emp.region_alemania || emp.region || 'Baden-Württemberg';
+  ponerEnSelect('mef-tipo', emp.tipo_centro || emp.tipo || 'Klinikum Regional');
+  ponerEnSelect('mef-region', emp.region_alemania || emp.region || 'Baden-Württemberg');
   $('mef-ciudad').value = emp.ciudad || '';
   $('mef-camas').value = emp.numero_camas || emp.camas || '';
   $('mef-contacto').value = emp.contacto_nombre || emp.contacto || '';
@@ -2855,7 +2867,7 @@ function openEditEmpresaModal(id) {
   $('mef-correo').value = emp.correo_contacto || emp.correo || '';
   $('mef-telefono').value = emp.telefono || '';
   $('mef-plazas').value = emp.plazas_solicitadas || 0;
-  $('mef-etapa').value = emp.etapa_b2b || 'Lead B2B Nuevo';
+  ponerEnSelect('mef-etapa', emp.etapa_b2b || 'Lead B2B Nuevo');
   $('mef-specs').value = Array.isArray(emp.especialidades_requeridas) ? emp.especialidades_requeridas.join(', ') : (emp.especialidades_requeridas || '');
   $('mef-alojamiento').value = emp.alojamiento || '';
   $('mef-notas').value = emp.notas || '';
@@ -2866,7 +2878,7 @@ function openEditEmpresaModal(id) {
 }
 window.openEditEmpresaModal = openEditEmpresaModal;
 
-function saveEmpresaForm() {
+async function saveEmpresaForm() {
   const id = $('mef-id').value;
   const nombre = $('mef-nombre').value.trim();
   if (!nombre) return;
@@ -2888,24 +2900,32 @@ function saveEmpresaForm() {
     notas: $('mef-notas').value.trim()
   };
 
-  if (id) {
-    DB.updateEmpresa(id, data);
-    showToast('Ficha Actualizada', `Se guardaron los cambios de ${nombre}.`, 'success');
-  } else {
-    DB.createEmpresa(data);
-    showToast('Empresa Registrada', `Se añadió ${nombre} al pipeline B2B.`, 'success');
+  if (_guardandoEmpresa) return;
+  _guardandoEmpresa = true;
+  const guardada = id
+    ? await DB.updateEmpresa(id, { ...data, version: _versionEmpresaEditada })
+    : await DB.createEmpresa(data);
+  _guardandoEmpresa = false;
+  if (!guardada) {
+    showToast('No se guardó la ficha', DB.errorEmpresa, 'error', 9000);
+    return;
   }
+  if (id) showToast('Ficha Actualizada', `Se guardaron los cambios de ${nombre}.`, 'success');
+  else showToast('Empresa Registrada', `Se añadió ${nombre} al pipeline B2B.`, 'success');
 
   closeModal('modal-empresa-form');
   renderDashboard(State.activeRole, State.currentSidebar);
 }
 window.saveEmpresaForm = saveEmpresaForm;
 
-function deleteEmpresaConfirm(id) {
+async function deleteEmpresaConfirm(id) {
   const emp = DB.getEmpresaById(id);
   if (!emp) return;
   if (confirm(`¿Estás seguro de eliminar "${emp.nombre_clinica || emp.nombre}" de la cartera?`)) {
-    DB.deleteEmpresa(id);
+    if (!(await DB.deleteEmpresa(id))) {
+      showToast('No se eliminó', DB.errorEmpresa, 'error', 8000);
+      return;
+    }
     closeModal('modal-empresa-detail');
     showToast('Empresa Eliminada', 'El registro ha sido removido.', 'success');
     renderDashboard(State.activeRole, State.currentSidebar);
@@ -9384,7 +9404,7 @@ function renderEmpRequerimientos() {
   `;
 }
 
-function saveEmpresaRequerimientosSubmit(e, empId) {
+async function saveEmpresaRequerimientosSubmit(e, empId) {
   e.preventDefault();
   const specs = Array.from(document.querySelectorAll('input[name="emp_specs"]:checked')).map(cb => cb.value);
   const nivel = $('emp-req-nivel')?.value || 'B2';
@@ -9392,13 +9412,17 @@ function saveEmpresaRequerimientosSubmit(e, empId) {
   const beneficios = Array.from(document.querySelectorAll('input[name="emp_beneficios"]:checked')).map(cb => cb.value);
   const observaciones = $('emp-req-notas')?.value.trim() || '';
 
-  DB.actualizarRequerimientosEmpresa(empId, {
+  const guardado = await DB.actualizarRequerimientosEmpresa(empId, {
     especialidades: specs,
     nivel_aleman: nivel,
     homologacion,
     beneficios,
     observaciones
   });
+  if (!guardado) {
+    showToast('No se guardaron los requerimientos', DB.errorEmpresa, 'error', 8000);
+    return;
+  }
 
   showToast('Requerimientos Guardados', 'Los requerimientos de contratación fueron actualizados para los asesores de JN Palabras.', 'success');
 }

@@ -121,6 +121,28 @@ ${boton(appUrl() + '/#login', 'Abrir la plataforma')}`),
   });
 }
 
+/** 2b. Aviso al equipo de una solicitud enviada por un hospital desde la web. */
+function correoAvisoHospital(destinatarios, emp) {
+  const lineas = [
+    [emp.ciudad, emp.region_alemania].filter(Boolean).join(', '),
+    `Contacto: ${[emp.contacto_nombre, emp.contacto_cargo].filter(Boolean).join(' · ')}`,
+    `${emp.correo_contacto} · ${emp.telefono}`,
+    `Plazas: ${emp.plazas_solicitadas || 'por definir'} (${(emp.especialidades_requeridas || []).join(', ') || 'sin especificar'})`
+  ].filter(Boolean);
+  return enviarCorreo({
+    to: destinatarios,
+    subject: `Nueva solicitud de hospital: ${emp.nombre_clinica}`,
+    html: layout('Nueva solicitud de hospital', `
+<p>Un hospital ha enviado una solicitud desde la web:</p>
+<p style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 16px;">
+<strong>${esc(emp.nombre_clinica)}</strong><br>${lineas.map(esc).join('<br>')}
+</p>
+<p>La ficha está en "Empresas &amp; Clínicas", en la etapa "Lead B2B Nuevo".</p>
+${boton(appUrl() + '/#login', 'Abrir la plataforma')}`),
+    text: `Nueva solicitud de hospital: ${emp.nombre_clinica}\n${lineas.join('\n')}\n\n${appUrl()}`
+  });
+}
+
 /** 3. Acceso del candidato aprobado. Si es cuenta nueva, enlace para crear su contraseña. */
 function correoAccesoCandidato({ correo, nombre, asesor, enlaceContrasena }) {
   const cuerpoAcceso = enlaceContrasena
@@ -196,6 +218,7 @@ module.exports = {
   enviarCorreo,
   correoConfirmacionSolicitud,
   correoAvisoEquipo,
+  correoAvisoHospital,
   correoAccesoCandidato,
   correoRecuperarContrasena
 };

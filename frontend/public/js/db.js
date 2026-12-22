@@ -823,16 +823,8 @@ const DB = {
     return updated;
   },
 
-  async actualizarRequerimientosEmpresa(empId, requerimientos) {
-    const db = this.get();
-    if (!db.empresas) db.empresas = [];
-    const idx = db.empresas.findIndex(e => e.id === empId);
-    if (idx !== -1) {
-      db.empresas[idx].requerimientos_contratacion = requerimientos;
-      this.save(db);
-      return db.empresas[idx];
-    }
-    return null;
+  actualizarRequerimientosEmpresa(empId, requerimientos) {
+    return this.updateEmpresa(empId, { requerimientos_contratacion: requerimientos });
   },
 
   getCandidatosByEmpresa(id_empresa) {
@@ -1297,7 +1289,7 @@ const DB = {
         const res = await fetch(`${API_URL}/api/empresas?t=${Date.now()}`);
         if (res.ok) {
           const remoteList = await res.json();
-          if (Array.isArray(remoteList) && remoteList.length > 0) {
+          if (Array.isArray(remoteList)) {
             const db = this.get();
             db.empresas = remoteList;
             if (!db.kpis) db.kpis = {};
@@ -1321,160 +1313,115 @@ const DB = {
     return this.getEmpresas().find(e => e.id === id || e.id_usuario === id) || null;
   },
 
-  createEmpresa(data) {
-    const db = this.get();
-    if (!db.empresas) db.empresas = [];
-
-    const nueva = {
-      id: data.id || ('c-' + Date.now()),
-      id_usuario: data.id_usuario || null,
-      nombre_clinica: data.nombre_clinica || data.nombre || 'Clínica / Hospital',
-      tipo_centro: data.tipo_centro || data.tipo || 'Klinikum',
-      region_alemania: data.region_alemania || data.region || 'Baden-Württemberg',
-      ciudad: data.ciudad || 'Heidelberg',
-      direccion: data.direccion || '',
-      contacto_nombre: data.contacto_nombre || data.contacto || 'Contacto Principal',
-      contacto_cargo: data.contacto_cargo || data.cargo || 'Recursos Humanos / Pflegedirektion',
-      correo_contacto: data.correo_contacto || data.correo || '',
-      telefono: data.telefono || '',
-      sitio_web: data.sitio_web || '',
-      numero_camas: parseInt(data.numero_camas || data.camas || 0, 10),
-      etapa_b2b: data.etapa_b2b || 'Lead B2B Nuevo',
-      especialidades_requeridas: Array.isArray(data.especialidades_requeridas)
-        ? data.especialidades_requeridas
-        : (data.especialidades_requeridas ? [data.especialidades_requeridas] : ['Enfermería General']),
-      plazas_solicitadas: parseInt(data.plazas_solicitadas || data.plazas || 0, 10),
-      nivel_aleman_solicitado: data.nivel_aleman_solicitado || 'B2',
-      origen_lead: data.origen_lead || 'Formulario Web Hospitales',
-      urgencia: data.urgencia || 'Corto plazo (1-3 meses)',
-      alojamiento: data.alojamiento || 'En evaluación',
-      asesor_asignado: data.asesor_asignado || '',
-      notas: data.notas || '',
-      historial_crm: Array.isArray(data.historial_crm) ? data.historial_crm : [],
-      activo: true,
-      fecha_creacion: new Date().toISOString(),
-      fecha_ultimo_contacto: new Date().toISOString()
-    };
-
-    db.empresas.unshift(nueva);
-    if (!db.kpis) db.kpis = {};
-    db.kpis.empresas_clientes = (db.kpis.empresas_clientes || 0) + 1;
-
-    // Notificación automática al equipo
-    this.notificarAsesores({
-      tipo: 'Nuevo_Lead_B2B',
-      titulo: 'Nuevo Lead Hospital B2B',
-      mensaje: `Nueva solicitud institucional recibida de ${nueva.nombre_clinica} (${nueva.ciudad}) por ${nueva.plazas_solicitadas} plazas.`
-    }, null, db);
-
-    this.save(db);
-    return nueva;
-  },
-
-  updateEmpresa(id, data) {
-    const db = this.get();
-    if (!db.empresas) db.empresas = [];
-    const idx = db.empresas.findIndex(e => e.id === id || e.id_usuario === id);
-    if (idx !== -1) {
-      db.empresas[idx] = {
-        ...db.empresas[idx],
-        ...data,
-        fecha_actualizacion: new Date().toISOString()
-      };
-      this.save(db);
-      return db.empresas[idx];
+  // Las empresas se guardan en el servidor; aquí solo se refleja lo que él confirma.
+  // Si algo falla devuelven null y dejan el motivo en `errorEmpresa`.
+  async _apiEmpresas(ruta, method, body) {
+    this.errorEmpresa = '';
+    try {
+      const r = await syncFetch(`${API_URL}/api/empresas${ruta}`, method, body);
+      if (r.ok && r.json) return r.json;
+      if (r.status === 409 && r.json && r.json.actual) {
+        this._reflejarEmpresa(r.json.actual);
+        this.errorEmpresa = 'Otra persona cambió esta ficha mientras la editabas. Ábrela de nuevo para ver la versión actual y repite tu cambio.';
+      } else if (r.status === 404) {
+        this.errorEmpresa = r.json && r.json.error === 'Empresa no encontrada' ? 'Esta empresa ya no existe.' : 'El servidor no pudo guardar los datos.';
+      } else {
+        this.errorEmpresa = r.status < 500 && r.json && r.json.error
+          ? `${String(r.json.error).replace(/\.$/, '')}.` : 'El servidor no pudo guardar los datos.';
+      }
+    } catch (e) {
+      console.warn('Error guardando empresa:', e.message);
+      this.errorEmpresa = 'No hay conexión con el servidor.';
     }
     return null;
   },
 
-  deleteEmpresa(id) {
+  _reflejarEmpresa(emp, borrar = false) {
     const db = this.get();
-    if (!db.empresas) return false;
-    db.empresas = db.empresas.filter(e => e.id !== id && e.id_usuario !== id);
-    if (db.kpis && db.kpis.empresas_clientes) {
-      db.kpis.empresas_clientes = Math.max(0, db.kpis.empresas_clientes - 1);
-    }
-    this.save(db);
+    const lista = this.getEmpresas();
+    const i = lista.findIndex(e => e.id === emp.id);
+    if (borrar) { if (i !== -1) lista.splice(i, 1); }
+    else if (i !== -1) lista[i] = emp;
+    else lista.unshift(emp);
+    if (!db.kpis) db.kpis = {};
+    db.kpis.empresas_clientes = lista.length;
+    try { localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db)); } catch (e) { }
+    return emp;
+  },
+
+  async createEmpresa(data) {
+    const nueva = await this._apiEmpresas('', 'POST', data);
+    return nueva && this._reflejarEmpresa(nueva);
+  },
+
+  // Formulario público de hospitales: devuelve { ok, referencia } o null.
+  enviarSolicitudHospital(data) {
+    return this._apiEmpresas('/solicitudes', 'POST', data);
+  },
+
+  // Con `version` el servidor rechaza el guardado si otra persona cambió la ficha entretanto.
+  async updateEmpresa(id, data) {
+    const editada = await this._apiEmpresas(`/${encodeURIComponent(id)}`, 'PUT', data);
+    return editada && this._reflejarEmpresa(editada);
+  },
+
+  async deleteEmpresa(id) {
+    const ok = await this._apiEmpresas(`/${encodeURIComponent(id)}`, 'DELETE');
+    if (!ok) return false;
+    this._reflejarEmpresa({ id }, true);
     return true;
   },
 
-  addInteraccionEmpresa(idEmpresa, interaccion) {
-    const db = this.get();
-    if (!db.empresas) return null;
-    const emp = db.empresas.find(e => e.id === idEmpresa || e.id_usuario === idEmpresa);
-    if (!emp) return null;
-    if (!Array.isArray(emp.historial_crm)) emp.historial_crm = [];
-
-    const nuevoLog = {
-      id: 'crm-' + Date.now(),
-      fecha: new Date().toISOString(),
-      asesor: interaccion.asesor || 'Asesor JN Palabras',
-      tipo: interaccion.tipo || 'Llamada Telefónica',
-      resultado: interaccion.resultado || 'Contacto realizado',
-      notas: interaccion.notas || '',
-      proxima_cita: interaccion.proxima_cita || null
-    };
-
-    emp.historial_crm.unshift(nuevoLog);
-    emp.fecha_ultimo_contacto = nuevoLog.fecha;
-    if (interaccion.nueva_etapa) {
-      emp.etapa_b2b = interaccion.nueva_etapa;
-    }
-    this.save(db);
-    return nuevoLog;
+  async addInteraccionEmpresa(idEmpresa, interaccion) {
+    const emp = await this._apiEmpresas(`/${encodeURIComponent(idEmpresa)}/interacciones`, 'POST', interaccion);
+    return emp && this._reflejarEmpresa(emp);
   },
 
-  bulkImportEmpresas(empresasNuevas) {
-    const db = this.get();
-    if (!db.empresas) db.empresas = [];
-    let count = 0;
+  // Fila de Excel → ficha. Los títulos se comparan sin acentos, mayúsculas ni signos.
+  _filaAEmpresa(raw) {
+    const norm = k => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const fila = {};
+    Object.entries(raw || {}).forEach(([k, v]) => { if (v !== null && v !== undefined && String(v).trim() !== '') fila[norm(k)] = v; });
+    const de = (...nombres) => { const n = nombres.find(x => fila[x] !== undefined); return n ? String(fila[n]).trim() : undefined; };
+    const especialidades = de('especialidadesrequeridas', 'especialidades', 'especialidad');
+    const emp = {
+      nombre_clinica: de('nombreclinica', 'nombredelaclinica', 'nombre', 'hospital', 'clinica', 'empresa', 'companyname') || '',
+      tipo_centro: de('tipocentro', 'tipodecentro', 'tipo'),
+      region_alemania: de('regionalemania', 'bundesland', 'region'),
+      ciudad: de('ciudad', 'stadt', 'city'),
+      direccion: de('direccion'),
+      contacto_nombre: de('contactonombre', 'nombredecontacto', 'contacto', 'responsable'),
+      contacto_cargo: de('contactocargo', 'cargo'),
+      correo_contacto: de('correocontacto', 'emailcontacto', 'correo', 'email'),
+      telefono: de('telefono'),
+      sitio_web: de('sitioweb', 'web', 'websiteurl'),
+      numero_camas: de('numerocamas', 'numerodecamas', 'camas'),
+      plazas_solicitadas: de('plazassolicitadas', 'plazas', 'vacantes'),
+      etapa_b2b: de('etapab2b', 'etapa'),
+      especialidades_requeridas: especialidades ? especialidades.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      nivel_aleman_solicitado: de('nivelalemansolicitado', 'nivelaleman'),
+      urgencia: de('urgencia'),
+      alojamiento: de('alojamiento'),
+      asesor_asignado: de('asesorasignado', 'asesor'),
+      notas: de('notas', 'comentarios')
+    };
+    return emp;
+  },
 
-    empresasNuevas.forEach(raw => {
-      const nueva = {
-        id: 'c-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
-        id_usuario: null,
-        nombre_clinica: raw.nombre_clinica || raw.nombre || raw['Nombre de la Clínica'] || raw['Hospital'] || 'Clínica Importada',
-        tipo_centro: raw.tipo_centro || raw.tipo || raw['Tipo de Centro'] || 'Klinikum',
-        region_alemania: raw.region_alemania || raw.region || raw['Bundesland'] || raw['Región'] || 'Baden-Württemberg',
-        ciudad: raw.ciudad || raw['Ciudad'] || 'Alemania',
-        direccion: raw.direccion || raw['Dirección'] || '',
-        contacto_nombre: raw.contacto_nombre || raw.contacto || raw['Contacto'] || raw['Responsable'] || 'Dirección de RRHH',
-        contacto_cargo: raw.contacto_cargo || raw.cargo || raw['Cargo'] || 'Recursos Humanos',
-        correo_contacto: raw.correo_contacto || raw.correo || raw['Email'] || raw['Correo'] || '',
-        telefono: raw.telefono || raw['Teléfono'] || raw['Telefono'] || '',
-        sitio_web: raw.sitio_web || raw['Sitio Web'] || '',
-        numero_camas: parseInt(raw.numero_camas || raw.camas || raw['Camas'] || 0, 10),
-        etapa_b2b: raw.etapa_b2b || raw['Etapa'] || 'Lead B2B Nuevo',
-        especialidades_requeridas: Array.isArray(raw.especialidades_requeridas)
-          ? raw.especialidades_requeridas
-          : (raw.especialidades_requeridas || raw['Especialidades'] ? String(raw.especialidades_requeridas || raw['Especialidades']).split(',').map(s => s.trim()) : ['Enfermería General']),
-        plazas_solicitadas: parseInt(raw.plazas_solicitadas || raw.plazas || raw['Vacantes'] || raw['Plazas'] || 0, 10),
-        nivel_aleman_solicitado: raw.nivel_aleman_solicitado || raw['Nivel Alemán'] || 'B2',
-        origen_lead: 'Importación Excel',
-        urgencia: raw.urgencia || raw['Urgencia'] || 'Corto plazo (1-3 meses)',
-        alojamiento: raw.alojamiento || raw['Alojamiento'] || 'Por definir',
-        asesor_asignado: raw.asesor_asignado || raw['Asesor Asignado'] || '',
-        notas: raw.notas || raw['Notas'] || raw['Comentarios'] || '',
-        historial_crm: [],
-        activo: true,
-        fecha_creacion: new Date().toISOString(),
-        fecha_ultimo_contacto: new Date().toISOString()
-      };
-      db.empresas.unshift(nueva);
-      count++;
-    });
-
-    if (!db.kpis) db.kpis = {};
-    db.kpis.empresas_clientes = (db.kpis.empresas_clientes || 0) + count;
-
-    this.notificarAsesores({
-      tipo: 'Importacion_B2B',
-      titulo: 'Base de Datos B2B Importada',
-      mensaje: `Se han importado exitosamente ${count} empresas / clínicas a la base de datos.`
-    }, null, db);
-
-    this.save(db);
-    return count;
+  // Importa por tandas. Devuelve { creadas, omitidas, errores: [{ fila, error }], incompleta }.
+  async bulkImportEmpresas(filas) {
+    const TANDA = 50;
+    const total = { creadas: 0, omitidas: 0, errores: [], incompleta: false };
+    for (let i = 0; i < filas.length; i += TANDA) {
+      const r = await this._apiEmpresas('/lote', 'POST', { empresas: filas.slice(i, i + TANDA).map(f => this._filaAEmpresa(f)) });
+      if (!r) { total.incompleta = true; break; }
+      r.creadas.forEach(e => this._reflejarEmpresa(e));
+      total.creadas += r.creadas.length;
+      total.omitidas += r.omitidas;
+      // Fila tal como se ve en Excel: +1 por los títulos y +1 porque empieza en 1.
+      r.errores.forEach(e => total.errores.push({ fila: i + e.fila + 2, error: e.error }));
+    }
+    return total;
   },
 
   bulkImportCandidatos(candidatosNuevos) {

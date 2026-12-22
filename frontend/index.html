@@ -1317,11 +1317,11 @@
 <!-- ══════════════════════════════════════════════════════════
      SCRIPTS
      ══════════════════════════════════════════════════════════ -->
-  <script src="/js/i18n.js?v=v48"></script>
-  <script src="/js/db.js?v=v48"></script>
-  <script src="/js/icons.js?v=v48"></script>
-  <script src="/js/mockData.js?v=v48"></script>
-  <script src="/js/main.js?v=v48"></script>
+  <script src="/js/i18n.js?v=v49"></script>
+  <script src="/js/db.js?v=v49"></script>
+  <script src="/js/icons.js?v=v49"></script>
+  <script src="/js/mockData.js?v=v49"></script>
+  <script src="/js/main.js?v=v49"></script>
 
   <!-- OFFCANVAS INTERACTIVO -->
   <div class="offcanvas-overlay" id="application-overlay" onclick="closeApplicationOffcanvas()"></div>
@@ -1412,7 +1412,9 @@
   }
   window.navHospitalFunnel = navHospitalFunnel;
 
-  function submitHospitalFunnel() {
+  let _enviandoHospital = false;
+  async function submitHospitalFunnel() {
+    if (_enviandoHospital) return;
     const nombre = document.getElementById('hosp-nombre')?.value.trim();
     const tipo = document.getElementById('hosp-tipo')?.value;
     const region = document.getElementById('hosp-region')?.value;
@@ -1440,7 +1442,16 @@
       return;
     }
 
-    const nuevaEmpresa = DB.createEmpresa({
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      showToast('Correo no válido', 'Revisa el correo institucional: lo necesitamos para responderte.', 'warning');
+      return;
+    }
+
+    const btn = document.getElementById('hosp-btn-next');
+    const textoBtn = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+    _enviandoHospital = true;
+    const enviada = await DB.enviarSolicitudHospital({
       nombre_clinica: nombre,
       tipo_centro: tipo,
       region_alemania: region,
@@ -1455,19 +1466,15 @@
       contacto_cargo: cargo,
       correo_contacto: correo,
       telefono: telefono,
-      origen_lead: 'Formulario Funnel Web Hospitales',
-      etapa_b2b: 'Lead B2B Nuevo',
-      notas: `Solicitud vía funnel web. Preferencia reunión: ${fechaReunion || 'A convenir'}. Requisitos: ${notasExtra || 'Ninguno'}.`,
-      historial_crm: fechaReunion ? [{
-        id: 'crm-' + Date.now(),
-        fecha: new Date().toISOString(),
-        asesor: 'Sistema Web',
-        tipo: 'Solicitud Web',
-        resultado: 'Reunión Solicitada por Hospital',
-        notas: `El hospital solicitó reunión para: ${fechaReunion}.`,
-        proxima_cita: fechaReunion
-      }] : []
+      requisitos: notasExtra,
+      fecha_reunion: fechaReunion || null
     });
+    _enviandoHospital = false;
+    if (btn) { btn.disabled = false; btn.innerHTML = textoBtn; }
+    if (!enviada) {
+      showToast('No se envió la solicitud', `${DB.errorEmpresa} Tus datos siguen en el formulario: inténtalo de nuevo o escríbenos a info@jnpalabras.com.`, 'error', 10000);
+      return;
+    }
 
     // Ocultar pasos anteriores y mostrar pantalla de éxito
     for (let i = 1; i <= TOTAL_HOSP_STEPS; i++) {
@@ -1480,9 +1487,9 @@
     const summaryBox = document.getElementById('hosp-success-summary');
     if (summaryBox) {
       summaryBox.innerHTML = `
-        <div style="font-weight:700; color:var(--wine-900); margin-bottom:6px;">📋 Resumen de Solicitud #${nuevaEmpresa.id.slice(-6)}</div>
-        <div><strong>Institución:</strong> ${escapeHtml(nuevaEmpresa.nombre_clinica)} (${escapeHtml(nuevaEmpresa.ciudad)}, ${escapeHtml(nuevaEmpresa.region_alemania)})</div>
-        <div><strong>Responsable:</strong> ${escapeHtml(nuevaEmpresa.contacto_nombre)} · ${escapeHtml(nuevaEmpresa.contacto_cargo)}</div>
+        <div style="font-weight:700; color:var(--wine-900); margin-bottom:6px;">📋 Resumen de Solicitud #${escapeHtml(enviada.referencia)}</div>
+        <div><strong>Institución:</strong> ${escapeHtml(nombre)} (${escapeHtml(ciudad)}, ${escapeHtml(region)})</div>
+        <div><strong>Responsable:</strong> ${escapeHtml(contacto)} · ${escapeHtml(cargo)}</div>
         <div><strong>Plazas solicitadas:</strong> ${escapeHtml(plazas)} (${escapeHtml(especialidades.join(', '))})</div>
         <div><strong>Nivel Alemán:</strong> ${escapeHtml(nivelAleman)}</div>
         <div><strong>Fecha sugerida reunión:</strong> ${fechaReunion ? new Date(fechaReunion).toLocaleString() : 'A coordinar'}</div>
@@ -1602,7 +1609,7 @@
     }
   }
 
-  function executeExcelImport() {
+  async function executeExcelImport() {
     if (!_parsedExcelRows || _parsedExcelRows.length === 0) return;
     const btn = document.getElementById('excel-import-btn');
     if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Procesando importación...'; }
@@ -1610,7 +1617,19 @@
     try {
       let count = 0;
       if (_currentExcelType === 'empresas') {
-        count = DB.bulkImportEmpresas(_parsedExcelRows);
+        const r = await DB.bulkImportEmpresas(_parsedExcelRows);
+        const resumen = [`${r.creadas} empresas guardadas`];
+        if (r.omitidas) resumen.push(`${r.omitidas} omitidas porque ya existían`);
+        if (r.errores.length) resumen.push(`${r.errores.length} con errores (fila ${r.errores[0].fila}: ${r.errores[0].error})`);
+        if (typeof renderDashboard === 'function' && typeof State !== 'undefined') renderDashboard(State.activeRole, State.currentSidebar);
+        if (r.incompleta) {
+          showToast('Importación incompleta', `${resumen.join(', ')}. ${DB.errorEmpresa} Puedes reintentar: no se duplicará lo ya guardado.`, 'error', 12000);
+          if (btn) { btn.disabled = false; btn.innerHTML = 'Reintentar Importación'; }
+          return;
+        }
+        closeModal('modal-excel-import');
+        showToast('Importación terminada', `${resumen.join(', ')}.`, r.errores.length || !r.creadas ? 'warning' : 'success', 10000);
+        return;
       } else {
         count = DB.bulkImportCandidatos(_parsedExcelRows);
       }

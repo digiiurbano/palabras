@@ -10,6 +10,7 @@ const store = require('./store');
 const Permisos = require('./permisos');
 const { router: registrosRouter, estadoPorRegistro } = require('./routes/registros');
 const { router: aliadosRouter } = require('./routes/aliados');
+const crearRouterEmpresas = require('./routes/empresas');
 const Aliados = require('./aliados');
 
 const app = express();
@@ -65,7 +66,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 // Límite por defecto (100 KB). Los documentos (archivo en base64) usan su propio límite en routes/registros.js.
 const jsonPorDefecto = express.json();
-app.use((req, res, next) => ((req.path.startsWith('/api/colecciones/documentos/') || req.path.startsWith('/api/aliados/recursos')) ? next() : jsonPorDefecto(req, res, next)));
+app.use((req, res, next) => ((req.path.startsWith('/api/colecciones/documentos/') || req.path.startsWith('/api/aliados/recursos') || req.path === '/api/empresas/lote') ? next() : jsonPorDefecto(req, res, next)));
 
 // Nunca devolver contraseñas ni hashes al cliente.
 function sanitizeUser(u) {
@@ -101,6 +102,7 @@ async function alcanceDe(req, estado) {
 // Notas, notificaciones y demás colecciones: un endpoint por entidad, guardado por registro.
 app.use('/api', registrosRouter);
 app.use('/api', aliadosRouter);
+app.use('/api', crearRouterEmpresas({ limiteSolicitudes: limitador({ max: 5, ventanaMs: 60 * 60 * 1000 }) }));
 
 // Endpoint de estado del sistema y BD con Heartbeat a PostgreSQL
 app.get('/api/health', async (req, res) => {
@@ -415,75 +417,6 @@ app.delete('/api/candidatos/:id', requireRole(...STAFF_ROLES), async (req, res) 
   }
 });
 
-// Empresas / Clínicas (B2B)
-app.get('/api/empresas', requireAuth, async (req, res) => {
-  try {
-    let empresas = await DB.getEmpresasAsync();
-    if (!Permisos.esStaff(req)) {
-      const a = await alcanceDe(req);
-      empresas = (empresas || []).filter(e => Permisos.veEmpresa(a, e));
-    }
-    res.json(empresas);
-  } catch (err) {
-    console.error('Error en GET /api/empresas:', err.message);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-});
-
-app.get('/api/empresas/:id', requireAuth, async (req, res) => {
-  try {
-    const empresa = await DB.getEmpresaByIdAsync(req.params.id);
-    if (empresa && (Permisos.esStaff(req) || Permisos.veEmpresa(await alcanceDe(req), empresa))) res.json(empresa);
-    else res.status(404).json({ error: 'Empresa no encontrada' });
-  } catch (err) {
-    console.error('Error en GET /api/empresas/:id:', err.message);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-});
-
-app.post('/api/empresas', requireRole(...STAFF_ROLES), async (req, res) => {
-  try {
-    const nueva = await DB.createEmpresaAsync(req.body);
-    res.status(201).json(nueva);
-  } catch (err) {
-    console.error('Error en POST /api/empresas:', err.message);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-});
-
-app.put('/api/empresas/:id', requireAuth, async (req, res) => {
-  try {
-    let cambios = req.body;
-    if (!Permisos.esStaff(req)) {
-      // Una empresa solo edita su propia ficha y no puede cambiar a quién pertenece.
-      const a = await alcanceDe(req);
-      if (!a.empresasPropias.has(req.params.id)) {
-        return res.status(403).json({ error: 'No tienes permisos para editar esta empresa' });
-      }
-      cambios = { ...(req.body || {}) };
-      delete cambios.id;
-      delete cambios.id_usuario;
-    }
-    const editada = await DB.updateEmpresaAsync(req.params.id, cambios);
-    if (editada) res.json(editada);
-    else res.status(404).json({ error: 'Empresa no encontrada' });
-  } catch (err) {
-    console.error('Error en PUT /api/empresas/:id:', err.message);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-});
-
-app.delete('/api/empresas/:id', requireRole(...STAFF_ROLES), async (req, res) => {
-  try {
-    const eliminada = await DB.deleteEmpresaAsync(req.params.id);
-    if (eliminada) res.json({ success: true });
-    else res.status(404).json({ error: 'Empresa no encontrada' });
-  } catch (err) {
-    console.error('Error en DELETE /api/empresas/:id:', err.message);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-});
-
 // Full state endpoint (retrocompatibilidad)
 app.get('/api/db', async (req, res) => {
   try {
@@ -499,7 +432,7 @@ app.get('/api/db', async (req, res) => {
       _public: false,
       usuarios: Permisos.usuariosVisibles(a, limpio.usuarios || []),
       candidatos: (data.candidatos || []).filter(c => Permisos.veCandidato(a, c)).map(c => Permisos.vistaCandidato(a, c)),
-      empresas: (data.empresas || []).filter(e => Permisos.veEmpresa(a, e)),
+      empresas: (data.empresas || []).filter(e => Permisos.veEmpresa(a, e)).map(e => Permisos.vistaEmpresa(a, e)),
       ...(await estadoPorRegistro(req, a))
     });
   } catch (err) {
@@ -518,7 +451,7 @@ app.post('/api/db', requireRole(...STAFF_ROLES), async (req, res) => {
     // las colecciones que ya se guardan por registro (se fusiona solo el resto de claves).
     const entrante = { ...req.body };
     // Los usuarios (y sus roles) solo cambian por /api/users, nunca por el estado completo.
-    ['notas', 'notificaciones', 'usuarios', ...store.COLECCIONES].forEach(k => delete entrante[k]);
+    ['notas', 'notificaciones', 'usuarios', 'empresas', ...store.COLECCIONES].forEach(k => delete entrante[k]);
     const actual = DB.get();
     await DB.saveAsync({ ...actual, ...entrante });
     res.json({ success: true, aviso: 'Notas, notificaciones y colecciones se guardan ahora por registro' });

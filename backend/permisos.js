@@ -133,6 +133,19 @@ function veEmpresa(a, e) {
   return Boolean(e) && (a.staff || a.empresasVisibles.has(e.id));
 }
 
+// Lo que ve de la clínica un candidato asignado; la propia empresa ve además su contacto y su demanda.
+// Las notas, el historial de llamadas y la etapa comercial son internos del equipo.
+const CAMPOS_EMPRESA_PUBLICOS = ['id', 'nombre', 'nombre_clinica', 'tipo_centro', 'region_alemania', 'ciudad', 'direccion', 'sitio_web', 'numero_camas', 'activo'];
+const CAMPOS_EMPRESA_PROPIA = [...CAMPOS_EMPRESA_PUBLICOS, 'id_usuario', 'contacto_nombre', 'contacto_cargo', 'correo_contacto',
+  'telefono', 'especialidades_requeridas', 'plazas_solicitadas', 'nivel_aleman_solicitado', 'urgencia', 'alojamiento',
+  'requerimientos_contratacion', 'fecha_creacion', 'version'];
+function vistaEmpresa(a, e) {
+  if (!e || a.staff) return e;
+  const out = {};
+  (a.empresasPropias.has(e.id) ? CAMPOS_EMPRESA_PROPIA : CAMPOS_EMPRESA_PUBLICOS).forEach(k => { if (e[k] !== undefined) out[k] = e[k]; });
+  return out;
+}
+
 /** ¿Puede ver este registro de la colección? */
 function veRegistro(a, col, r) {
   if (!r) return false;
@@ -184,6 +197,6 @@ function cambiosPermitidosCandidato(a, cambios) {
 }
 
 module.exports = {
-  esStaff, yo, alcance, veCandidato, vistaCandidato, vistaRegistro, CAMPOS_VISTA_ALIADO, veEmpresa, veRegistro, puedeEscribirRegistro,
+  esStaff, yo, alcance, veCandidato, vistaCandidato, vistaRegistro, CAMPOS_VISTA_ALIADO, veEmpresa, vistaEmpresa, veRegistro, puedeEscribirRegistro,
   usuariosVisibles, usuarioBasico, cambiosPermitidosCandidato, CAMPOS_CANDIDATO_SOLO_EQUIPO
 };
