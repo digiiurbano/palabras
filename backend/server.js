@@ -11,6 +11,8 @@ const Permisos = require('./permisos');
 const { router: registrosRouter, estadoPorRegistro } = require('./routes/registros');
 const { router: aliadosRouter } = require('./routes/aliados');
 const crearRouterEmpresas = require('./routes/empresas');
+const crearRouterMensajes = require('./routes/mensajes');
+const CandidatosLote = require('./candidatos-lote');
 const Aliados = require('./aliados');
 
 const app = express();
@@ -66,7 +68,7 @@ const corsOptions = {
 app.use(cors(corsOptions));
 // Límite por defecto (100 KB). Los documentos (archivo en base64) usan su propio límite en routes/registros.js.
 const jsonPorDefecto = express.json();
-app.use((req, res, next) => ((req.path.startsWith('/api/colecciones/documentos/') || req.path.startsWith('/api/aliados/recursos') || req.path === '/api/empresas/lote') ? next() : jsonPorDefecto(req, res, next)));
+app.use((req, res, next) => ((req.path.startsWith('/api/colecciones/documentos/') || req.path.startsWith('/api/aliados/recursos') || ['/api/empresas/lote', '/api/candidatos/lote'].includes(req.path)) ? next() : jsonPorDefecto(req, res, next)));
 
 // Nunca devolver contraseñas ni hashes al cliente.
 function sanitizeUser(u) {
@@ -103,6 +105,8 @@ async function alcanceDe(req, estado) {
 app.use('/api', registrosRouter);
 app.use('/api', aliadosRouter);
 app.use('/api', crearRouterEmpresas({ limiteSolicitudes: limitador({ max: 5, ventanaMs: 60 * 60 * 1000 }) }));
+
+app.use('/api', crearRouterMensajes({ limite: limitador({ max: 5, ventanaMs: 60 * 60 * 1000 }) }));
 
 // Endpoint de estado del sistema y BD con Heartbeat a PostgreSQL
 app.get('/api/health', async (req, res) => {
@@ -374,6 +378,20 @@ app.post('/api/candidatos', (req, res, next) => (req.auth ? next() : limiteSolic
     res.status(201).json(nuevo);
   } catch (err) {
     console.error('Error en POST /api/candidatos:', err.message);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+app.post('/api/candidatos/lote', requireRole(...STAFF_ROLES), express.json({ limit: '3mb' }), async (req, res) => {
+  try {
+    const filas = req.body && req.body.candidatos;
+    if (!Array.isArray(filas) || !filas.length || filas.length > CandidatosLote.MAX_LOTE) {
+      return res.status(400).json({ error: `Entre 1 y ${CandidatosLote.MAX_LOTE} candidatos por petición` });
+    }
+    const yo = await DB.findUsuarioById(req.auth.sub);
+    res.status(201).json(await CandidatosLote.importar(filas, (yo && yo.nombre) || 'Equipo JN Palabras'));
+  } catch (err) {
+    console.error('Error en POST /api/candidatos/lote:', err.message);
     res.status(500).json({ error: 'Error interno del servidor' });
   }
 });

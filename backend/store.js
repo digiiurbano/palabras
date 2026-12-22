@@ -230,8 +230,8 @@ COLECCIONES.forEach(c => {
 });
 
 // Colecciones privadas: nunca viajan en GET /api/db ni por /api/colecciones;
-// solo se usan desde endpoints con sus propios permisos (routes/aliados.js).
-const PRIVADAS = ['aliados_cobro', 'recursos_aliados'];
+// solo se usan desde endpoints con sus propios permisos (routes/aliados.js, routes/mensajes.js).
+const PRIVADAS = ['aliados_cobro', 'recursos_aliados', 'mensajes_web'];
 const privadas = {};
 PRIVADAS.forEach(c => {
   privadas[c] = crearRepositorio({ tabla: 'app_registros', fijo: { coleccion: c }, prefijo: c.slice(0, 3) });

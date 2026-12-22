@@ -752,16 +752,16 @@
         <div class="form-group" style="margin-bottom:24px;">
           <label for="contact-motivo" data-i18n="form_subject_label">Motivo de Consulta</label>
           <select id="contact-motivo">
-            <option data-i18n="form_opt_candidate">Soy candidato (Quiero trabajar en Alemania)</option>
-            <option data-i18n="form_opt_hospital">Soy empresa / Hospital buscando talento</option>
-            <option data-i18n="form_opt_other">Otra consulta o alianza</option>
+            <option value="candidato" data-i18n="form_opt_candidate">Soy candidato (Quiero trabajar en Alemania)</option>
+            <option value="hospital" data-i18n="form_opt_hospital">Soy empresa / Hospital buscando talento</option>
+            <option value="otro" data-i18n="form_opt_other">Otra consulta o alianza</option>
           </select>
         </div>
         <div class="form-group">
           <label for="contact-mensaje" data-i18n="form_msg_label">Mensaje o Pregunta</label>
           <textarea id="contact-mensaje" required placeholder="Cuéntenos sobre su situación, especialidad o necesidad de personal..." data-i18n-placeholder="form_msg_ph"></textarea>
         </div>
-        <button type="submit" class="btn-redesign-submit" data-i18n="form_btn_submit">Enviar Mensaje</button>
+        <button type="submit" id="contact-enviar" class="btn-redesign-submit" data-i18n="form_btn_submit">Enviar Mensaje</button>
       </form>
     </div>
   </section>
@@ -1295,7 +1295,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('modal-aliado')">Cancelar</button>
-      <button class="btn btn-primary" onclick="submitAliado()" style="display:inline-flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.4-.4.4-1 0-1.4l-2.2-2.2c-.4-.4-1-.4-1.4 0L2 18"/><path d="m15 9-1.6 1.4c-.4.4-.4 1 0 1.4l2.2 2.2c.4.4 1 .4 1.4 0L20 12"/><path d="M13 9h-2a2 2 0 1 0 0 4h3c.6 0 1.1-.2 1.4-.6L21 7"/></svg> Solicitar Partnership</button>
+      <button class="btn btn-primary" id="ali-enviar" onclick="submitAliado()" style="display:inline-flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.4-.4.4-1 0-1.4l-2.2-2.2c-.4-.4-1-.4-1.4 0L2 18"/><path d="m15 9-1.6 1.4c-.4.4-.4 1 0 1.4l2.2 2.2c.4.4 1 .4 1.4 0L20 12"/><path d="M13 9h-2a2 2 0 1 0 0 4h3c.6 0 1.1-.2 1.4-.6L21 7"/></svg> Solicitar Partnership</button>
     </div>
   </div>
 </div>
@@ -1317,11 +1317,11 @@
 <!-- ══════════════════════════════════════════════════════════
      SCRIPTS
      ══════════════════════════════════════════════════════════ -->
-  <script src="/js/i18n.js?v=v49"></script>
-  <script src="/js/db.js?v=v49"></script>
-  <script src="/js/icons.js?v=v49"></script>
-  <script src="/js/mockData.js?v=v49"></script>
-  <script src="/js/main.js?v=v49"></script>
+  <script src="/js/i18n.js?v=v50"></script>
+  <script src="/js/db.js?v=v50"></script>
+  <script src="/js/icons.js?v=v50"></script>
+  <script src="/js/mockData.js?v=v50"></script>
+  <script src="/js/main.js?v=v50"></script>
 
   <!-- OFFCANVAS INTERACTIVO -->
   <div class="offcanvas-overlay" id="application-overlay" onclick="closeApplicationOffcanvas()"></div>
@@ -1615,32 +1615,20 @@
     if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Procesando importación...'; }
 
     try {
-      let count = 0;
-      if (_currentExcelType === 'empresas') {
-        const r = await DB.bulkImportEmpresas(_parsedExcelRows);
-        const resumen = [`${r.creadas} empresas guardadas`];
-        if (r.omitidas) resumen.push(`${r.omitidas} omitidas porque ya existían`);
-        if (r.errores.length) resumen.push(`${r.errores.length} con errores (fila ${r.errores[0].fila}: ${r.errores[0].error})`);
-        if (typeof renderDashboard === 'function' && typeof State !== 'undefined') renderDashboard(State.activeRole, State.currentSidebar);
-        if (r.incompleta) {
-          showToast('Importación incompleta', `${resumen.join(', ')}. ${DB.errorEmpresa} Puedes reintentar: no se duplicará lo ya guardado.`, 'error', 12000);
-          if (btn) { btn.disabled = false; btn.innerHTML = 'Reintentar Importación'; }
-          return;
-        }
-        closeModal('modal-excel-import');
-        showToast('Importación terminada', `${resumen.join(', ')}.`, r.errores.length || !r.creadas ? 'warning' : 'success', 10000);
+      const empresas = _currentExcelType === 'empresas';
+      const r = empresas ? await DB.bulkImportEmpresas(_parsedExcelRows) : await DB.bulkImportCandidatos(_parsedExcelRows);
+      const resumen = [`${r.creadas} ${empresas ? 'empresas guardadas' : 'candidatos guardados'}`];
+      if (r.omitidas) resumen.push(`${r.omitidas} ya existían y se omitieron`);
+      if (r.errores.length) resumen.push(`${r.errores.length} con errores (fila ${r.errores[0].fila}: ${r.errores[0].error})`);
+      if (typeof renderDashboard === 'function' && typeof State !== 'undefined') renderDashboard(State.activeRole, State.currentSidebar);
+      if (r.incompleta) {
+        const motivo = empresas ? DB.errorEmpresa : DB.errorCandidato;
+        showToast('Importación incompleta', `${resumen.join(', ')}. ${motivo} Puedes reintentar: no se duplicará lo ya guardado.`, 'error', 12000);
+        if (btn) { btn.disabled = false; btn.innerHTML = 'Reintentar Importación'; }
         return;
-      } else {
-        count = DB.bulkImportCandidatos(_parsedExcelRows);
       }
-      
       closeModal('modal-excel-import');
-      showToast('🎉 Importación Exitosa', `Se agregaron ${count} registros a la base de datos de manera inmediata.`, 'success', 8000);
-
-      // Si el asesor está en la vista actual, recargarla
-      if (typeof renderDashboard === 'function' && typeof State !== 'undefined') {
-        renderDashboard(State.activeRole, State.currentSidebar);
-      }
+      showToast('Importación terminada', `${resumen.join(', ')}.`, r.errores.length || !r.creadas ? 'warning' : 'success', 10000);
     } catch (err) {
       console.error('Error importando registros:', err);
       showToast('Error', 'Ocurrió un error al guardar en la base de datos.', 'error');
@@ -1682,14 +1670,34 @@
   window.descargarPlantillaExcelActual = descargarPlantillaExcelActual;
 
   // Funciones de formularios públicos de contacto y aliados
-  function submitContact(e) {
+  const CORREO_OK = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+  const valorDe = id => (document.getElementById(id)?.value || '').trim();
+
+  // Desactiva el botón mientras se envía. Solo se vacía el formulario si el servidor lo ha guardado.
+  async function enviarFormularioWeb(idBoton, campos, enviar) {
+    const btn = document.getElementById(idBoton);
+    if (btn.disabled) return false;
+    btn.disabled = true;
+    const ok = await enviar();
+    btn.disabled = false;
+    if (!ok) {
+      showToast('No se pudo enviar', `${DB.errorMensaje} Lo que has escrito sigue en el formulario: inténtalo de nuevo o escríbenos a info@jnpalabras.com.`, 'error', 10000);
+      return false;
+    }
+    campos.forEach(id => { document.getElementById(id).value = ''; });
+    return true;
+  }
+
+  async function submitContact(e) {
     e?.preventDefault();
-    const nombre = document.getElementById('contact-nombre')?.value.trim();
-    if (!nombre) return;
-    showToast('📧 Mensaje enviado', `Gracias ${nombre.split(' ')[0]}. Te responderemos en menos de 24h hábiles.`, 'success', 6000);
-    document.getElementById('contact-nombre').value = '';
-    document.getElementById('contact-correo').value = '';
-    document.getElementById('contact-mensaje').value = '';
+    const datos = { nombre: valorDe('contact-nombre'), correo: valorDe('contact-correo'), motivo: valorDe('contact-motivo'), mensaje: valorDe('contact-mensaje') };
+    if (!datos.nombre || !datos.mensaje || !CORREO_OK.test(datos.correo)) {
+      showToast('Revisa los datos', 'Necesitamos tu nombre, un correo válido y el mensaje.', 'warning');
+      return;
+    }
+    if (await enviarFormularioWeb('contact-enviar', ['contact-nombre', 'contact-correo', 'contact-mensaje'], () => DB.enviarContacto(datos))) {
+      showToast('📧 Mensaje enviado', `Gracias ${datos.nombre.split(' ')[0]}. Te responderemos en menos de 24h hábiles.`, 'success', 6000);
+    }
   }
 
   function submitHospital(e) {
@@ -1697,11 +1705,17 @@
     openHospitalFunnel();
   }
 
-  function submitAliado(e) {
-    const agencia = document.getElementById('ali-agencia')?.value.trim();
-    if (!agencia) { showToast('Error','El nombre de la agencia es requerido.','error'); return; }
-    closeModal('modal-aliado');
-    showToast('🤝 Solicitud de partnership enviada', `Analizaremos tu propuesta y te contactaremos en 48h para discutir los términos de colaboración.`, 'success', 7000);
+  async function submitAliado(e) {
+    e?.preventDefault();
+    const datos = { agencia: valorDe('ali-agencia'), pais: valorDe('ali-pais'), capacidad: valorDe('ali-cap'), nombre: valorDe('ali-contacto'), correo: valorDe('ali-correo'), mensaje: valorDe('ali-msg') };
+    if (!datos.agencia || !datos.nombre || !CORREO_OK.test(datos.correo)) {
+      showToast('Revisa los datos', 'Necesitamos el nombre de la agencia, la persona de contacto y un correo válido.', 'warning');
+      return;
+    }
+    if (await enviarFormularioWeb('ali-enviar', ['ali-agencia', 'ali-pais', 'ali-cap', 'ali-contacto', 'ali-correo', 'ali-msg'], () => DB.enviarAlianza(datos))) {
+      closeModal('modal-aliado');
+      showToast('🤝 Solicitud enviada', 'Analizaremos tu propuesta y te contactaremos en 48h para hablar de la colaboración.', 'success', 7000);
+    }
   }
 </script>
 </body>

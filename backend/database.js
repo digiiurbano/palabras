@@ -922,7 +922,7 @@ const DB = {
 
   createCandidato(data) {
     const db = this.get();
-    const nuevo = { ...data, id: 'c-' + Date.now(), fecha_alta: new Date().toISOString().split('T')[0], consentimiento_gdpr: true };
+    const nuevo = { ...data, id: `c-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, fecha_alta: new Date().toISOString().split('T')[0], consentimiento_gdpr: true };
     db.candidatos.push(nuevo);
     db.kpis.totalCandidatos = (db.kpis.totalCandidatos || 0) + 1;
     this.save(db);

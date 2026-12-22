@@ -97,3 +97,18 @@ test('la importación reconoce los títulos de la plantilla de Excel', () => {
 test('el nombre de la clínica (llega del formulario público) no se pinta como HTML', () => {
   assert.doesNotMatch(MAIN, /innerHTML = `[^`<]*\$\{emp\.nombre/);
 });
+
+test('contacto, alianza e importación de candidatos no se dan por hechos sin el servidor', async () => {
+  const sinRed = dbCon(async () => { throw new Error('sin red'); });
+  assert.equal(await sinRed.enviarContacto({}), null);
+  assert.equal(await sinRed.enviarAlianza({}), null);
+  assert.match(sinRed.errorMensaje, /conexión/);
+  const antes = sinRed.getCandidatos().length;
+  const r = await sinRed.bulkImportCandidatos([{ Nombre: 'X', Email: 'x@y.zz' }]);
+  assert.deepEqual([r.creadas, r.incompleta, sinRed.getCandidatos().length], [0, true, antes]);
+});
+
+test('la importación de candidatos reconoce los títulos de su plantilla', () => {
+  const c = dbCon(async () => { })._filaACandidato({ Nombre_Completo: 'Ana', Email: 'a@b.de', Telefono: 57, Pais: 'Perú', Profesion: 'Enfermería', Especialidad: 'UCI', Nivel_Aleman: 'B1', Experiencia_Anos: '5', Estado_Proceso: 'Lead Nuevo', Notas: 'n' });
+  assert.deepEqual(JSON.parse(JSON.stringify(c)), { nombre: 'Ana', correo: 'a@b.de', telefono: '57', pais: 'Perú', profesion: 'Enfermería', especialidad: 'UCI', nivel_aleman: 'B1', anos_exp: '5', estado_proceso: 'Lead Nuevo', notas_internas: 'n' });
+});

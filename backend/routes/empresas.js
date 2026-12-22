@@ -12,6 +12,7 @@ const DB = require('../database.js');
 const Permisos = require('../permisos');
 const Empresas = require('../empresas');
 const Email = require('../email');
+const { avisarEquipo } = require('../avisos');
 
 const MAX_LOTE = 100;
 const router = express.Router();
@@ -38,24 +39,6 @@ async function alcanceDe(req) {
   return Permisos.alcance(req, await DB.getAsync(), c => store.colecciones[c].list());
 }
 
-/** Aviso en la plataforma y por correo. En segundo plano: la solicitud ya está guardada. */
-async function avisarEquipo(emp) {
-  const equipo = ((await DB.getAllUsuariosAsync()) || []).filter(u => {
-    let roles = u.roles;
-    if (typeof roles === 'string') { try { roles = JSON.parse(roles); } catch (e) { roles = [roles]; } }
-    return u.activo !== false && (roles || []).some(r => r === 'Asesor' || r === 'Super Asesor');
-  });
-  await store.asegurarEsquema();
-  for (const u of equipo) {
-    await store.notificaciones.insert({
-      id_usuario_dest: u.id, tipo: 'Nuevo_Lead_B2B', titulo: '🏥 Nueva solicitud de hospital',
-      mensaje: `${emp.nombre_clinica} (${emp.ciudad}) solicita ${emp.plazas_solicitadas || 'por definir'} plazas. Contacto: ${emp.contacto_nombre}.`,
-      leida: false, fecha: new Date().toISOString()
-    }, null);
-  }
-  await Email.correoAvisoHospital(equipo.map(u => u.correo), emp);
-}
-
 module.exports = function crearRouter({ limiteSolicitudes }) {
   router.post('/empresas/solicitudes', jsonNormal, limiteSolicitudes, manejar(async (req, res) => {
     const correo = req.body && req.body.correo_contacto;
@@ -63,7 +46,11 @@ module.exports = function crearRouter({ limiteSolicitudes }) {
       return res.status(400).json({ error: 'El correo no es válido' });
     }
     const emp = await Empresas.crearSolicitud(req.body);
-    avisarEquipo(emp).catch(e => console.warn('Aviso de solicitud de hospital:', e.message));
+    avisarEquipo({
+      roles: ['Asesor', 'Super Asesor'], tipo: 'Nuevo_Lead_B2B', titulo: '🏥 Nueva solicitud de hospital',
+      mensaje: `${emp.nombre_clinica} (${emp.ciudad}) solicita ${emp.plazas_solicitadas || 'por definir'} plazas. Contacto: ${emp.contacto_nombre}.`,
+      correo: para => Email.correoAvisoHospital(para, emp)
+    });
     res.status(201).json({ ok: true, referencia: String(emp.id).slice(-6).toUpperCase() });
   }));
 

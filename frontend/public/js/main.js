@@ -757,6 +757,7 @@ const SIDEBAR_MENUS = {
     { id:'admin-candidatos',  icon: getIcon('Candidato'),label:'Todos los Candidatos' },
     { id:'admin-vacantes',    icon: getIcon('briefcase'),label:'Bolsa de Empleo (Stellenportal)' },
     { id:'admin-empresas',    icon: getIcon('Empresa'),  label:'Empresas / Clínicas'  },
+    { id:'admin-mensajes',    icon: getIcon('mail'), label:'Mensajes de la web' },
     { id:'admin-aliados',     icon: getIcon('handshake'),  label:'Aliados'              },
     { id:'admin-comisiones',  icon: getIcon('coins'),    label:'Comisiones Aliados'   },
     { id:'admin-recursos',    icon: getIcon('briefcase'),label:'Recursos para Aliados' },
@@ -764,6 +765,7 @@ const SIDEBAR_MENUS = {
   ],
   'Super Asesor': [
     { id:'super-leads',       icon: getIcon('newTag'),   label:'Bandeja de Leads'     },
+    { id:'super-mensajes',    icon: getIcon('mail'), label:'Mensajes de la web' },
     { id:'super-kanban',      icon: getIcon('Asesor'),   label:'Kanban General'       },
     { id:'asesor-vacantes',   icon: getIcon('briefcase'),label:'Bolsa de Empleo (Stellenportal)' },
     { id:'asesor-empresas',   icon: getIcon('hospital'), label:'Empresas & Clínicas (B2B)' },
@@ -781,6 +783,7 @@ const SIDEBAR_MENUS = {
     { id:'asesor-base-datos', icon: getIcon('Admin'),     label:'Base de Datos & Expedientes'         },
     { id:'asesor-cv-builder', icon: getIcon('fileText'),  label:'Hojas de Vida (CV) & Documentos'     },
     { id:'asesor-matching',   icon: getIcon('search'),    label:'Matching IA'                         },
+    { id:'asesor-mensajes',   icon: getIcon('mail'), label:'Mensajes de la web' },
     { id:'asesor-notas',      icon: getIcon('clipboard'), label:'Notas de Seguimiento'                },
   ],
   Profesor: [
@@ -949,8 +952,10 @@ async function renderDashboard(rol, view = null) {
     'admin-recursos':   renderSocioToolkit,
     'admin-aliados':    renderAliadosEquipo,
     'admin-empresas':   renderAdminEmpresas,
+    'admin-mensajes':   renderMensajesWeb,
     // Super Asesor
     'super-leads':      renderSuperLeads,
+    'super-mensajes':   renderMensajesWeb,
     'super-kanban':     renderSuperKanban,
     'super-asesores':   renderSuperAsesores,
     'super-candidatos': renderAdminCandidatos,
@@ -967,6 +972,7 @@ async function renderDashboard(rol, view = null) {
     'asesor-cv-builder':  renderAsesorCVBuilder,
     'asesor-matching':    renderAsesorMatching,
     'asesor-notas':       renderAsesorNotas,
+    'asesor-mensajes':    renderMensajesWeb,
     // Profesor
     'prof-grupos':    renderProfGrupos,
     'prof-califs':    renderProfCalificaciones,
@@ -11623,6 +11629,65 @@ async function guardarAltaCandidato() {
   showToast('Candidato agregado', `${nombre} está en la Bandeja de Leads pendiente de aprobación.`, 'success', 5000);
   const vista = (window.location.hash || '').replace('#', '');
   if (vista) navigateTo(vista);
+}
+
+// ── Mensajes de la web (contacto y alianzas) ─────────────────────
+function renderMensajesWeb() {
+  setTimeout(pintarMensajesWeb, 0);
+  return `
+    <div class="page-header">
+      <h1 class="page-title">Mensajes de la web</h1>
+      <p class="page-subtitle">Formulario de contacto y solicitudes de agencias aliadas</p>
+    </div>
+    <div id="mensajes-web">Cargando mensajes…</div>`;
+}
+
+async function pintarMensajesWeb() {
+  const lista = await DB.getMensajesWeb();
+  const cont = $('mensajes-web');
+  if (!cont) return;
+  if (!lista) {
+    cont.innerHTML = `<div class="card" style="padding:20px;">No se pudieron cargar los mensajes. ${escapeHtml(DB.errorMensaje)} <button class="btn btn-sm btn-outline" onclick="pintarMensajesWeb()">Reintentar</button></div>`;
+    return;
+  }
+  if (!lista.length) {
+    cont.innerHTML = '<div class="card" style="padding:28px;text-align:center;color:var(--slate-500);">Todavía no hay mensajes.</div>';
+    return;
+  }
+  const orden = [...lista.filter(m => m.estado !== 'Atendido'), ...lista.filter(m => m.estado === 'Atendido')];
+  cont.innerHTML = orden.map(m => {
+    const atendido = m.estado === 'Atendido';
+    const detalles = [m.motivo, m.pais, m.capacidad && `Capacidad: ${m.capacidad}`].filter(Boolean).join(' · ');
+    return `
+    <div class="card" style="padding:16px 20px;margin-bottom:12px;${atendido ? 'opacity:.65;' : ''}">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <strong>${escapeHtml(m.agencia ? `${m.agencia} – ${m.nombre}` : m.nombre)}</strong>
+          <span class="badge ${m.tipo === 'Alianza' ? 'badge-warning' : 'badge-info'}">${escapeHtml(m.tipo)}</span>
+          ${atendido ? '<span class="badge badge-success">Atendido</span>' : ''}
+          <div style="font-size:.85rem;"><a href="mailto:${escapeHtml(encodeURIComponent(m.correo).replace('%40', '@'))}">${escapeHtml(m.correo)}</a></div>
+          ${detalles ? `<div style="font-size:.8rem;color:var(--slate-500);">${escapeHtml(detalles)}</div>` : ''}
+        </div>
+        <div style="font-size:.8rem;color:var(--slate-500);">${escapeHtml(new Date(m.fecha).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }))}</div>
+      </div>
+      ${m.mensaje ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;">${escapeHtml(m.mensaje)}</p>` : ''}
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn btn-sm btn-outline" onclick="marcarMensajeWeb('${jsAttr(m.id)}', '${atendido ? 'Nuevo' : 'Atendido'}')">${atendido ? 'Marcar como pendiente' : 'Marcar como atendido'}</button>
+        <button class="btn btn-sm btn-outline" style="color:var(--danger);" onclick="borrarMensajeWeb('${jsAttr(m.id)}')">Eliminar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function marcarMensajeWeb(id, estado) {
+  if (!(await DB.marcarMensajeWeb(id, estado))) showToast('No se pudo cambiar', DB.errorMensaje, 'error');
+  pintarMensajesWeb();
+}
+
+async function borrarMensajeWeb(id) {
+  if (!confirm('¿Eliminar este mensaje? No se puede recuperar.')) return;
+  if (!(await DB.borrarMensajeWeb(id))) showToast('No se pudo eliminar', DB.errorMensaje, 'error');
+  pintarMensajesWeb();
 }
 
 // ── Aliados (vista del equipo: Admin y Super Asesor) ─────────────

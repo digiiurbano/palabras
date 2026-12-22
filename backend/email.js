@@ -143,6 +143,27 @@ ${boton(appUrl() + '/#login', 'Abrir la plataforma')}`),
   });
 }
 
+/** 2c. Aviso al equipo de un mensaje de contacto o una solicitud de alianza. */
+function correoAvisoMensaje(destinatarios, titulo, m) {
+  const lineas = [
+    m.agencia && `Agencia: ${m.agencia}`,
+    `De: ${m.nombre} · ${m.correo}`,
+    m.motivo && `Motivo: ${m.motivo}`,
+    m.pais && `País: ${m.pais}`,
+    m.capacidad && `Capacidad anual: ${m.capacidad}`
+  ].filter(Boolean);
+  return enviarCorreo({
+    to: destinatarios,
+    subject: `${titulo.replace(/^\S+ /, '')}: ${m.agencia || m.nombre}`,
+    html: layout(titulo, `
+<p style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 16px;">${lineas.map(esc).join('<br>')}</p>
+<p style="white-space:pre-wrap;">${esc(m.mensaje || 'Sin mensaje.')}</p>
+<p>Para contestar, escribe a <strong>${esc(m.correo)}</strong> (no respondas a este aviso).</p>
+${boton(appUrl() + '/#login', 'Abrir la plataforma')}`),
+    text: `${titulo}\n${lineas.join('\n')}\n\n${m.mensaje || 'Sin mensaje.'}\n\nPara contestar, escribe a ${m.correo}`
+  });
+}
+
 /** 3. Acceso del candidato aprobado. Si es cuenta nueva, enlace para crear su contraseña. */
 function correoAccesoCandidato({ correo, nombre, asesor, enlaceContrasena }) {
   const cuerpoAcceso = enlaceContrasena
@@ -219,6 +240,7 @@ module.exports = {
   correoConfirmacionSolicitud,
   correoAvisoEquipo,
   correoAvisoHospital,
+  correoAvisoMensaje,
   correoAccesoCandidato,
   correoRecuperarContrasena
 };

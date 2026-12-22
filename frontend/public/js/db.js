@@ -1377,12 +1377,16 @@ const DB = {
     return emp && this._reflejarEmpresa(emp);
   },
 
-  // Fila de Excel → ficha. Los títulos se comparan sin acentos, mayúsculas ni signos.
-  _filaAEmpresa(raw) {
+  // Lector de una fila de Excel: los títulos se comparan sin acentos, mayúsculas ni signos.
+  _lectorFila(raw) {
     const norm = k => String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
     const fila = {};
     Object.entries(raw || {}).forEach(([k, v]) => { if (v !== null && v !== undefined && String(v).trim() !== '') fila[norm(k)] = v; });
-    const de = (...nombres) => { const n = nombres.find(x => fila[x] !== undefined); return n ? String(fila[n]).trim() : undefined; };
+    return (...nombres) => { const n = nombres.find(x => fila[x] !== undefined); return n ? String(fila[n]).trim() : undefined; };
+  },
+
+  _filaAEmpresa(raw) {
+    const de = this._lectorFila(raw);
     const especialidades = de('especialidadesrequeridas', 'especialidades', 'especialidad');
     const emp = {
       nombre_clinica: de('nombreclinica', 'nombredelaclinica', 'nombre', 'hospital', 'clinica', 'empresa', 'companyname') || '',
@@ -1424,47 +1428,69 @@ const DB = {
     return total;
   },
 
-  bulkImportCandidatos(candidatosNuevos) {
-    const db = this.get();
-    if (!db.candidatos) db.candidatos = [];
-    let count = 0;
-
-    candidatosNuevos.forEach(raw => {
-      const nuevo = {
-        id: 'c-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
-        nombre: raw.nombre || raw['Nombre Completo'] || raw['Nombre'] || 'Candidato Importado',
-        correo: raw.correo || raw.email || raw['Correo'] || raw['Email'] || '',
-        telefono: raw.telefono || raw['Teléfono'] || raw['Telefono'] || '',
-        pais: raw.pais || raw['País'] || raw['Pais'] || 'Colombia',
-        profesion: raw.profesion || raw.especialidad || raw['Profesión'] || raw['Especialidad'] || 'Enfermería General',
-        especialidad: raw.especialidad || raw.profesion || raw['Especialidad'] || 'Enfermería General',
-        nivel_aleman: raw.nivel_aleman || raw['Nivel Alemán'] || raw['Nivel Aleman'] || 'A1',
-        experiencia_anos: parseInt(raw.experiencia_anos || raw['Años de Experiencia'] || raw['Experiencia'] || 2, 10),
-        estado_proceso: raw.estado_proceso || raw['Estado'] || 'Primer contacto / Cualificado (Cold Lead)',
-        estado_solicitud: 'Aprobada',
-        origen: 'Importación Excel',
-        fecha_registro: new Date().toISOString(),
-        aprobado_por: 'Super Asesor',
-        aprobado_en: new Date().toISOString(),
-        notas: raw.notas || raw['Notas'] || raw['Comentarios'] || '',
-        activo: true
-      };
-      db.candidatos.unshift(nuevo);
-      count++;
-    });
-
-    if (!db.kpis) db.kpis = {};
-    db.kpis.total_candidatos = (db.kpis.total_candidatos || 0) + count;
-
-    this.notificarAsesores({
-      tipo: 'Importacion_Candidatos',
-      titulo: 'Candidatos Importados',
-      mensaje: `Se han importado ${count} nuevos candidatos desde Excel a la base de datos.`
-    }, null, db);
-
-    this.save(db);
-    return count;
+  _filaACandidato(raw) {
+    const de = this._lectorFila(raw);
+    const nombre = de('nombrecompleto', 'nombre', 'nombreyapellidos', 'candidato');
+    const apellidos = de('apellidos', 'apellido');
+    return {
+      nombre: [nombre, apellidos].filter(Boolean).join(' '),
+      correo: de('correo', 'email', 'correoelectronico', 'mail'),
+      telefono: de('telefono', 'telefonowhatsapp', 'whatsapp', 'celular', 'movil'),
+      pais: de('pais', 'paisdeorigen'),
+      profesion: de('profesion'),
+      especialidad: de('especialidad', 'profesion'),
+      nivel_aleman: de('nivelaleman', 'niveldealeman', 'aleman'),
+      edad: de('edad'),
+      anos_exp: de('experienciaanos', 'anosdeexperiencia', 'anosexperiencia', 'experiencia'),
+      estado_proceso: de('estadoproceso', 'estado', 'fase'),
+      notas_internas: de('notas', 'notasinternas', 'comentarios')
+    };
   },
+
+  // Importa por tandas. Devuelve { creadas, omitidas, errores: [{ fila, error }], incompleta }.
+  async bulkImportCandidatos(filas) {
+    const TANDA = 50;
+    const total = { creadas: 0, omitidas: 0, errores: [], incompleta: false };
+    this.errorCandidato = '';
+    for (let i = 0; i < filas.length; i += TANDA) {
+      let r = null;
+      try {
+        r = await syncFetch(`${API_URL}/api/candidatos/lote`, 'POST', { candidatos: filas.slice(i, i + TANDA).map(f => this._filaACandidato(f)) });
+      } catch (e) { this.errorCandidato = 'No hay conexión con el servidor.'; }
+      if (!r || !r.ok || !r.json) {
+        if (!this.errorCandidato) this.errorCandidato = 'El servidor no pudo guardar los datos.';
+        total.incompleta = true;
+        break;
+      }
+      const db = this.get();
+      if (!db.candidatos) db.candidatos = [];
+      db.candidatos.push(...r.json.creados);
+      total.creadas += r.json.creados.length;
+      total.omitidas += r.json.omitidos;
+      r.json.errores.forEach(e => total.errores.push({ fila: i + e.fila + 2, error: e.error }));
+    }
+    return total;
+  },
+
+  // ── MENSAJES DE LA WEB ────────────────────────────────────────
+  // Devuelve la respuesta del servidor o null, con el motivo en `errorMensaje`.
+  async _apiMensajes(ruta, method, body) {
+    this.errorMensaje = '';
+    try {
+      const r = await syncFetch(`${API_URL}/api/${ruta}`, method, body);
+      if (r.ok && r.json) return r.json;
+      this.errorMensaje = r.status < 500 && r.status !== 404 && r.json && r.json.error
+        ? `${String(r.json.error).replace(/\.$/, '')}.` : 'El servidor no pudo completar la operación.';
+    } catch (e) {
+      this.errorMensaje = 'No hay conexión con el servidor.';
+    }
+    return null;
+  },
+  enviarContacto(datos) { return this._apiMensajes('contacto', 'POST', datos); },
+  enviarAlianza(datos) { return this._apiMensajes('alianzas', 'POST', datos); },
+  getMensajesWeb() { return this._apiMensajes('mensajes', 'GET'); },
+  marcarMensajeWeb(id, estado) { return this._apiMensajes(`mensajes/${encodeURIComponent(id)}`, 'PATCH', { estado }); },
+  borrarMensajeWeb(id) { return this._apiMensajes(`mensajes/${encodeURIComponent(id)}`, 'DELETE'); },
 
   // ── NOTIFICACIONES ────────────────────────────────────────────
   getNotificaciones(id_usuario) {
