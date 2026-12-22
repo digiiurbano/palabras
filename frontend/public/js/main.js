@@ -195,7 +195,7 @@ function showToast(title, message, type = 'info', duration = 4000) {
   if (!container) return;
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
-  toast.innerHTML = `<div class="toast-icon">${getIcon(type)}</div><div class="toast-content"><div class="toast-title">${title}</div><div class="toast-message">${message}</div></div>`;
+  toast.innerHTML = `<div class="toast-icon">${getIcon(type)}</div><div class="toast-content"><div class="toast-title">${escapeHtml(title)}</div><div class="toast-message">${escapeHtml(message)}</div></div>`;
   container.appendChild(toast);
   setTimeout(() => { toast.style.opacity='0'; toast.style.transform='translateX(16px)'; setTimeout(()=>toast.remove(), 400); }, duration);
 }
@@ -369,11 +369,11 @@ function _modalSimple(id, titulo, cuerpoHtml) {
   const existente = $(id);
   if (existente) existente.remove();
   document.body.insertAdjacentHTML('beforeend', `
-    <div class="modal-overlay visible open" id="${id}" role="dialog" aria-modal="true" style="z-index:100000;" onclick="if(event.target===this) closeModal('${id}')">
+    <div class="modal-overlay visible open" id="${id}" role="dialog" aria-modal="true" style="z-index:100000;" onclick="if(event.target===this) closeModal('${jsAttr(id)}')">
       <div class="modal modal-card" style="max-width:440px;width:95%;border-radius:20px;padding:28px;background:#ffffff;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <h3 style="margin:0;font-family:var(--font-heading);color:var(--wine-900);">${escapeHtml(titulo)}</h3>
-          <button type="button" onclick="closeModal('${id}')" aria-label="Cerrar" style="background:none;border:none;font-size:1.3rem;cursor:pointer;">✕</button>
+          <button type="button" onclick="closeModal('${jsAttr(id)}')" aria-label="Cerrar" style="background:none;border:none;font-size:1.3rem;cursor:pointer;">✕</button>
         </div>
         ${cuerpoHtml}
       </div>
@@ -618,11 +618,11 @@ function renderAppShell(view = null) {
       <div class="role-switcher-container" style="position:relative;">
         <div class="role-switcher" onclick="toggleRoleDropdown(event)" title="Cambiar rol activo" style="cursor:pointer; display:flex; align-items:center; gap:8px; padding:5px 12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; transition:all 0.2s ease; user-select:none; -webkit-user-select:none;">
           <div class="role-avatar" style="background:${getAvatarColor(user.nombre)}; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:0.75rem;">
-            ${getInitials(user.nombre)}
+            ${escapeHtml(getInitials(user.nombre))}
           </div>
           <div class="role-info" style="display:flex; flex-direction:column; text-align:left;">
             <div class="role-name" style="font-size:0.8125rem; font-weight:700; color:#0f172a; line-height:1.1;">
-              ${user.nombre.length > 22 ? user.nombre.split(' ').slice(0,2).join(' ') : user.nombre}
+              ${user.nombre.length > 22 ? escapeHtml(user.nombre.split(' ').slice(0,2).join(' ')) : escapeHtml(user.nombre)}
             </div>
             <div class="role-label" style="font-size:0.725rem; font-weight:600; color:#0284c7; display:flex; align-items:center; gap:3px;">
               <span>${getRolIcon(State.activeRole)} ${(typeof i18n !== 'undefined' && i18n.getRoleLabel) ? i18n.getRoleLabel(State.activeRole) : State.activeRole}</span>
@@ -637,11 +637,11 @@ function renderAppShell(view = null) {
           </div>
           ${availableRoleOptions.map(r => `
             <div class="role-dropdown-item ${r.rol === State.activeRole ? 'active' : ''}" 
-                 onclick="selectRoleFromDropdown('${r.rol}', event)" 
+                 onclick="selectRoleFromDropdown('${jsAttr(r.rol)}', event)" 
                  style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; border-radius:8px; cursor:pointer; font-size:0.8125rem; font-weight:600; color:${r.rol === State.activeRole ? '#0284c7' : '#334155'}; background:${r.rol === State.activeRole ? '#f0f9ff' : 'transparent'}; transition:all 0.15s ease;">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span style="font-size:0.95rem;">${r.icon}</span>
-                <span>${(typeof i18n !== 'undefined' && i18n.getRoleLabel) ? i18n.getRoleLabel(r.rol) : r.rol}</span>
+                <span>${(typeof i18n !== 'undefined' && i18n.getRoleLabel) ? i18n.getRoleLabel(r.rol) : escapeHtml(r.rol)}</span>
               </div>
               ${r.rol === State.activeRole ? `<span style="font-weight:800; color:#0284c7;">✓</span>` : ''}
             </div>
@@ -712,7 +712,7 @@ function renderNotifPanel(userId) {
   return `
     <div class="notif-header">
       <span class="notif-title">Notificaciones</span>
-      <button onclick="marcarNotifLeidas('${userId}')" class="btn btn-sm btn-outline" style="padding:.25rem .5rem;font-size:.7rem;">Marcar leídas</button>
+      <button onclick="marcarNotifLeidas('${jsAttr(userId)}')" class="btn btn-sm btn-outline" style="padding:.25rem .5rem;font-size:.7rem;">Marcar leídas</button>
     </div>
     <div class="notif-list">
       ${notifs.length === 0
@@ -721,8 +721,8 @@ function renderNotifPanel(userId) {
           <div class="notif-item ${n.leida ? '' : 'unread'}">
             <div class="notif-item-icon">${tipoIcono[n.tipo] || getIcon('bell')}</div>
             <div>
-              <div class="notif-item-title">${n.titulo}</div>
-              <div class="notif-item-time">${timeAgo(n.fecha)}</div>
+              <div class="notif-item-title">${escapeHtml(n.titulo)}</div>
+              <div class="notif-item-time">${escapeHtml(timeAgo(n.fecha))}</div>
             </div>
           </div>
         `).join('')
@@ -840,7 +840,7 @@ function renderSidebar(rol) {
         const itemLabel = (typeof i18n !== 'undefined' && i18n.getMenuLabel) ? i18n.getMenuLabel(item.id, item.label) : item.label;
         return `
           <div class="sidebar-link ${State.currentSidebar === item.id ? 'active' : ''}"
-               onclick="navigateTo('${item.id}')">
+               onclick="navigateTo('${jsAttr(item.id)}')">
             <span class="sidebar-icon" style="display:inline-flex;align-items:center;">${item.icon}</span>
             ${itemLabel}
           </div>
@@ -851,9 +851,9 @@ function renderSidebar(rol) {
     <div style="margin-top:auto; display:flex; flex-direction:column;">
       <!-- Perfil inferior -->
       <div class="sidebar-profile">
-        <div class="sidebar-profile-avatar" style="background:${getAvatarColor(user ? user.nombre : '')}">${user ? getInitials(user.nombre) : 'U'}</div>
+        <div class="sidebar-profile-avatar" style="background:${getAvatarColor(user ? user.nombre : '')}">${user ? escapeHtml(getInitials(user.nombre)) : 'U'}</div>
         <div class="sidebar-profile-info">
-          <span class="sidebar-profile-name">${user ? (user.nombre.includes('Admin') ? 'Admin JN' : user.nombre.split(' ')[0]) : 'Usuario'}</span>
+          <span class="sidebar-profile-name">${user ? (user.nombre.includes('Admin') ? 'Admin JN' : escapeHtml(user.nombre.split(' ')[0])) : 'Usuario'}</span>
           <span class="sidebar-profile-role">${roleLabel}</span>
         </div>
       </div>
@@ -1085,7 +1085,7 @@ function renderAdminOverview() {
       <div class="kpi-card kpi-danger animate-fadeInUp delay-300">
         <div class="kpi-icon">💰</div>
         <div class="kpi-label">${t('kpi_projected_income', 'Ingresos Proyectados')}</div>
-        <div class="kpi-value">${formatCurrency(Number(kpis.ingresos_proyectados) || 0)}</div>
+        <div class="kpi-value">${escapeHtml(formatCurrency(Number(kpis.ingresos_proyectados) || 0))}</div>
         <div class="kpi-change up">▲ ${t('kpi_projection_q', 'Proyección Q3 2025')}</div>
       </div>
     </div>
@@ -1113,7 +1113,7 @@ function renderAdminOverview() {
       <div class="kpi-card kpi-danger">
         <div class="kpi-icon">💳</div>
         <div class="kpi-label">${t('kpi_collected_income', 'Ingresos Cobrados')}</div>
-        <div class="kpi-value">${formatCurrency(Number(kpis.ingresos_cobrados) || 0)}</div>
+        <div class="kpi-value">${escapeHtml(formatCurrency(Number(kpis.ingresos_cobrados) || 0))}</div>
         <div class="kpi-change up">▲ ${t('kpi_paid_commissions', 'Comisiones pagadas')}</div>
       </div>
     </div>
@@ -1150,8 +1150,8 @@ function renderAdminOverview() {
             <div class="notif-item" style="border-bottom:1px solid var(--slate-50);">
               <div class="notif-item-icon">${n.tipo==='Nuevo_Candidato'?'🆕':n.tipo==='Comision_Registrada'?'💰':'🔔'}</div>
               <div>
-                <div class="notif-item-title">${n.titulo}</div>
-                <div class="notif-item-time">${timeAgo(n.fecha)}</div>
+                <div class="notif-item-title">${escapeHtml(n.titulo)}</div>
+                <div class="notif-item-time">${escapeHtml(timeAgo(n.fecha))}</div>
               </div>
             </div>
           `).join('') || `<div class="empty-state" style="padding:24px;"><div class="empty-icon">🔕</div><p style="font-size:.875rem;color:var(--slate-500);margin-top:8px;">${t('admin_empty_activity', 'No hay actividad reciente')}</p></div>`}
@@ -1166,10 +1166,10 @@ function renderAdminOverview() {
             return `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--slate-50);">
               <div>
-                <div style="font-size:.875rem;font-weight:600;color:var(--slate-900);">${v.titulo}</div>
-                <div style="font-size:.75rem;color:var(--slate-500);">${v.empresa} · ${v.nivel_aleman} ${minLabel}</div>
+                <div style="font-size:.875rem;font-weight:600;color:var(--slate-900);">${escapeHtml(v.titulo)}</div>
+                <div style="font-size:.75rem;color:var(--slate-500);">${escapeHtml(v.empresa)} · ${escapeHtml(v.nivel_aleman)} ${minLabel}</div>
               </div>
-              <span class="badge badge-success">${v.vacantes} ${plazasLabel}</span>
+              <span class="badge badge-success">${escapeHtml(v.vacantes)} ${plazasLabel}</span>
             </div>
           `;}).join('')}
         </div>
@@ -1219,7 +1219,7 @@ function renderAdminUsers() {
               <tr>
                 <td>
                   <div class="td-avatar">
-                    <div class="avatar" style="background:${getAvatarColor(u.nombre)}">${getInitials(u.nombre)}</div>
+                    <div class="avatar" style="background:${getAvatarColor(u.nombre)}">${escapeHtml(getInitials(u.nombre))}</div>
                     <div>
                       <div class="td-name">${escapeHtml(u.nombre)}</div>
                     </div>
@@ -1230,16 +1230,16 @@ function renderAdminUsers() {
                   <div style="display:flex;gap:4px;flex-wrap:wrap;">
                     ${(u.roles || []).map(r => {
                       const rLabel = (typeof i18n !== 'undefined' && i18n.getRoleLabel) ? i18n.getRoleLabel(r) : r;
-                      return `<span class="badge" style="background:${getRolColor(r)}22;color:${getRolColor(r)}">${getRolIcon(r)} ${rLabel}</span>`;
+                      return `<span class="badge" style="background:${getRolColor(r)}22;color:${getRolColor(r)}">${getRolIcon(r)} ${escapeHtml(rLabel)}</span>`;
                     }).join('')}
                   </div>
                 </td>
                 <td><span class="badge ${u.activo?'badge-success':'badge-slate'}">${activeLabel}</span></td>
-                <td>${formatDateTime(u.fecha_creacion)}</td>
+                <td>${escapeHtml(formatDateTime(u.fecha_creacion))}</td>
                 <td>
                   <div style="display:flex;gap:6px;">
-                    <button class="btn btn-outline btn-sm" onclick="editUser('${u.id}')" title="Editar">✏️</button>
-                    ${u.id !== State.currentUser.id ? `<button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteUser('${u.id}')" title="Eliminar">🗑️</button>` : ''}
+                    <button class="btn btn-outline btn-sm" onclick="editUser('${jsAttr(u.id)}')" title="Editar">✏️</button>
+                    ${u.id !== State.currentUser.id ? `<button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteUser('${jsAttr(u.id)}')" title="Eliminar">🗑️</button>` : ''}
                   </div>
                 </td>
               </tr>
@@ -1627,20 +1627,20 @@ function renderAdminCandidatos() {
                 </td>
               </tr>
             ` : candidatos.map(c => `
-              <tr style="cursor:pointer;" onclick="openCandidateDetail('${c.id}')">
-                <td><div class="td-avatar"><div class="avatar" style="background:${getAvatarColor(c.nombre)}">${getInitials(c.nombre)}</div><div class="td-name">${escapeHtml(c.nombre)}</div></div></td>
+              <tr style="cursor:pointer;" onclick="openCandidateDetail('${jsAttr(c.id)}')">
+                <td><div class="td-avatar"><div class="avatar" style="background:${getAvatarColor(c.nombre)}">${escapeHtml(getInitials(c.nombre))}</div><div class="td-name">${escapeHtml(c.nombre)}</div></div></td>
                 <td><span style="font-size:1rem;">${countryFlag(c.pais)}</span> ${escapeHtml(c.pais)}</td>
                 <td>${escapeHtml(c.especialidad)}</td>
                 <td><span class="badge badge-info">${escapeHtml(c.nivel_aleman)}</span></td>
-                <td><strong style="color:var(--gold-600);">${c.puntaje_elegibilidad ?? 'N/A'}</strong></td>
+                <td><strong style="color:var(--gold-600);">${escapeHtml(c.puntaje_elegibilidad) ?? 'N/A'}</strong></td>
                 <td><span class="badge" style="background:${getEstadoColor(c.estado_proceso)}22;color:${getEstadoColor(c.estado_proceso)}">${escapeHtml(c.estado_proceso)}</span></td>
                 <td><span class="badge ${c.estado_homologacion==='Aprobado'?'badge-success':c.estado_homologacion==='Rechazado'?'badge-danger':'badge-warning'}">${escapeHtml(c.estado_homologacion)}</span></td>
                 <td style="text-align:right;" onclick="event.stopPropagation()">
                   <div style="display:inline-flex;align-items:center;gap:6px;">
-                    <button class="btn btn-outline btn-xs" onclick="openCandidateDetail('${c.id}')" style="border-radius:8px;padding:4px 8px;font-weight:600;" title="Ver perfil del candidato">
+                    <button class="btn btn-outline btn-xs" onclick="openCandidateDetail('${jsAttr(c.id)}')" style="border-radius:8px;padding:4px 8px;font-weight:600;" title="Ver perfil del candidato">
                       Ver
                     </button>
-                    <button class="btn btn-outline btn-xs" onclick="deleteCandidateConfirm('${c.id}', '${escapeHtml(c.nombre)}')" style="border-radius:8px;padding:4px 8px;font-weight:600;color:#dc2626;border-color:#fecdd3;background:#fff5f5;" title="Eliminar candidato">
+                    <button class="btn btn-outline btn-xs" onclick="deleteCandidateConfirm('${jsAttr(c.id)}', '${jsAttr(c.nombre)}')" style="border-radius:8px;padding:4px 8px;font-weight:600;color:#dc2626;border-color:#fecdd3;background:#fff5f5;" title="Eliminar candidato">
                       🗑️
                     </button>
                   </div>
@@ -1680,8 +1680,8 @@ function renderAdminCms() {
             { nombre:'Dra. Ana S.',   texto:'El equipo de JN Palabras me guió en cada paso del proceso.' }
           ].map((t,i) => `
             <div style="background:var(--slate-50);border-radius:var(--radius-md);padding:12px;border:1px solid var(--slate-200);">
-              <textarea class="form-textarea" style="min-height:60px;" id="cms-test-${i}">${t.texto}</textarea>
-              <input class="form-input" style="margin-top:8px;" value="${t.nombre}" id="cms-test-name-${i}">
+              <textarea class="form-textarea" style="min-height:60px;" id="cms-test-${i}">${escapeHtml(t.texto)}</textarea>
+              <input class="form-input" style="margin-top:8px;" value="${escapeHtml(t.nombre)}" id="cms-test-name-${i}">
             </div>
           `).join('')}
           <button class="btn btn-outline btn-sm">+ Añadir testimonio</button>
@@ -1718,6 +1718,16 @@ function renderAdminCms() {
 }
 
 function saveCms() { showToast('CMS actualizado', 'Los cambios han sido publicados en la web pública.', 'success'); }
+
+// Estado de la pantalla Empresas & Clínicas (B2B)
+let _b2bViewMode = 'kanban'; // 'kanban' | 'tabla'
+let _b2bSearchTerm = '';
+let _b2bFilterRegion = 'todas';
+let _b2bFilterEtapa = 'todas';
+let _currentB2BCRMEmpresaId = null;
+let _currentB2BSpeechTab = 'apertura';
+let _b2bCurrentPage = 1;
+const _b2bPageSize = 25;
 
 function setB2BPage(page) {
   _b2bCurrentPage = page;
@@ -1846,7 +1856,7 @@ function renderAsesorEmpresas() {
           <span class="kpi-icon" style="background:rgba(217,119,6,0.1); color:var(--gold-600);">${getIcon('users')}</span>
         </div>
         <div class="kpi-value" style="color:var(--gold-600);">${totalVacantes}</div>
-        <div class="kpi-change up"><span>${clinicasConDemanda > 0 ? `${clinicasConDemanda} clínicas con demanda acordada` : 'Se definen tras reunión de diagnóstico'}</span></div>
+        <div class="kpi-change up"><span>${clinicasConDemanda > 0 ? escapeHtml(`${clinicasConDemanda} clínicas con demanda acordada`) : 'Se definen tras reunión de diagnóstico'}</span></div>
       </div>
 
       <div class="kpi-card" style="border-left:4px solid #10b981;">
@@ -1863,14 +1873,14 @@ function renderAsesorEmpresas() {
     <div class="card" style="padding:14px 18px; margin-bottom:20px; background:#fff;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div style="display:flex; gap:10px; align-items:center; flex:1; min-width:280px;">
-          <input class="form-input" style="max-width:320px;" placeholder="🔍 Buscar por clínica, ciudad o contacto..." value="${_b2bSearchTerm}" oninput="onB2BSearchChange(this.value)">
+          <input class="form-input" style="max-width:320px;" placeholder="🔍 Buscar por clínica, ciudad o contacto..." value="${escapeHtml(_b2bSearchTerm)}" oninput="onB2BSearchChange(this.value)">
           <select class="form-select" style="max-width:180px;" onchange="onB2BRegionChange(this.value)">
             <option value="todas" ${_b2bFilterRegion==='todas'?'selected':''}>Todas las Regiones</option>
-            ${regiones.map(r => `<option value="${r}" ${_b2bFilterRegion===r?'selected':''}>${r}</option>`).join('')}
+            ${regiones.map(r => `<option value="${escapeHtml(r)}" ${_b2bFilterRegion===r?'selected':''}>${escapeHtml(r)}</option>`).join('')}
           </select>
           <select class="form-select" style="max-width:190px;" onchange="onB2BEtapaChange(this.value)">
             <option value="todas" ${_b2bFilterEtapa==='todas'?'selected':''}>Todas las Etapas B2B</option>
-            ${B2B_PIPELINE_STAGES.map(s => `<option value="${s.id}" ${_b2bFilterEtapa===s.id?'selected':''}>${s.label}</option>`).join('')}
+            ${B2B_PIPELINE_STAGES.map(s => `<option value="${escapeHtml(s.id)}" ${_b2bFilterEtapa===s.id?'selected':''}>${escapeHtml(s.label)}</option>`).join('')}
           </select>
         </div>
 
@@ -1908,7 +1918,7 @@ function renderB2BKanbanHTML(empresas) {
               <div>
                 <span class="kanban-col-title" style="font-weight:700; color:var(--slate-800); font-size:0.85rem;">${(typeof i18n !== 'undefined' && i18n.getB2BStageLabel) ? i18n.getB2BStageLabel(stage.id, stage.label) : stage.label}</span>
                 <div style="font-size:0.7rem; color:var(--slate-500);">
-                  ${stagePlazas > 0 ? `${stagePlazas} ${stagePlazas === 1 ? 'plaza acordada' : 'plazas acordadas'}` : `${stageEmpresas.length} ${stageEmpresas.length === 1 ? 'institución' : 'instituciones'}`}
+                  ${stagePlazas > 0 ? escapeHtml(`${stagePlazas} ${stagePlazas === 1 ? 'plaza acordada' : 'plazas acordadas'}`) : escapeHtml(`${stageEmpresas.length} ${stageEmpresas.length === 1 ? 'institución' : 'instituciones'}`)}
                 </div>
               </div>
               <span class="kanban-col-count" style="background:${stage.color}; color:#fff; font-size:0.75rem; border-radius:10px; padding:2px 8px; width:auto; height:auto;">
@@ -1948,10 +1958,10 @@ function renderB2BCardHTML(e) {
   const telLimpio = (e.telefono || '').replace(/[^0-9+]/g, '');
 
   return `
-    <div class="kanban-card b2b-card" draggable="true" data-empresa-id="${e.id}" style="background:#fff; border-radius:10px; padding:12px; border:1px solid #e2e8f0; box-shadow:0 1px 3px rgba(0,0,0,0.06); cursor:pointer;" onclick="openEmpresaDetailModal('${e.id}')">
+    <div class="kanban-card b2b-card" draggable="true" data-empresa-id="${escapeHtml(e.id)}" style="background:#fff; border-radius:10px; padding:12px; border:1px solid #e2e8f0; box-shadow:0 1px 3px rgba(0,0,0,0.06); cursor:pointer;" onclick="openEmpresaDetailModal('${jsAttr(e.id)}')">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <span class="badge" style="background:rgba(114,47,55,0.08); color:var(--wine-900); font-size:0.7rem; font-weight:700;">
-          ${e.tipo_centro || e.tipo || 'Klinikum'}
+          ${escapeHtml(e.tipo_centro) || escapeHtml(e.tipo) || 'Klinikum'}
         </span>
         ${plazas > 0 ? `
           <span style="font-size:0.72rem; font-weight:800; color:var(--gold-600); background:#fffbeb; padding:2px 6px; border-radius:4px; border:1px solid #fef3c7;">
@@ -1961,18 +1971,18 @@ function renderB2BCardHTML(e) {
       </div>
 
       <div style="font-weight:700; color:var(--slate-900); font-size:0.9rem; margin-bottom:4px; line-height:1.2;">
-        ${nombreLimpio}
+        ${escapeHtml(nombreLimpio)}
       </div>
 
       <div style="font-size:0.75rem; color:var(--slate-500); display:flex; align-items:center; gap:4px; margin-bottom:8px;">
-        <span>📍 ${e.ciudad || 'Alemania'} (${e.region_alemania || e.region || 'DE'})</span>
+        <span>📍 ${escapeHtml(e.ciudad) || 'Alemania'} (${escapeHtml(e.region_alemania) || escapeHtml(e.region) || 'DE'})</span>
       </div>
 
       <!-- Especialidades Solicitadas -->
       <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;">
         ${specs.slice(0, 2).map(s => `
           <span style="font-size:0.68rem; background:#f1f5f9; color:#334155; padding:2px 6px; border-radius:4px;">
-            ${s}
+            ${escapeHtml(s)}
           </span>
         `).join('')}
         ${specs.length > 2 ? `<span style="font-size:0.68rem; color:#64748b;">+${specs.length - 2}</span>` : ''}
@@ -1982,16 +1992,16 @@ function renderB2BCardHTML(e) {
       <div style="font-size:0.75rem; color:var(--slate-700); background:#f8fafc; padding:8px 10px; border-radius:8px; margin-bottom:10px; border:1px solid #eef2f6;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:6px;">
           <div style="font-weight:700; color:#1e293b; font-size:0.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-            👤 ${contactoLimpio}
+            👤 ${escapeHtml(contactoLimpio)}
           </div>
           <span style="font-size:0.67rem; color:#64748b; background:#e2e8f0; padding:1px 6px; border-radius:4px; flex-shrink:0;">
-            ${e.contacto_cargo || 'RRHH'}
+            ${escapeHtml(e.contacto_cargo) || 'RRHH'}
           </span>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
           ${e.telefono ? `
-            <a href="tel:${telLimpio || e.telefono}" onclick="event.stopPropagation();" title="Llamar a ${escapeHtml(e.telefono)}" style="display:inline-flex; align-items:center; gap:5px; color:#1d4ed8; background:#eff6ff; padding:3px 8px; border-radius:6px; font-weight:700; font-size:0.75rem; text-decoration:none; border:1px solid #bfdbfe; max-width:100%; transition:all 0.15s ease;" onmouseover="this.style.background='#dbeafe'" onmouseout="this.style.background='#eff6ff'">
+            <a href="tel:${escapeHtml(telLimpio) || escapeHtml(e.telefono)}" onclick="event.stopPropagation();" title="Llamar a ${escapeHtml(e.telefono)}" style="display:inline-flex; align-items:center; gap:5px; color:#1d4ed8; background:#eff6ff; padding:3px 8px; border-radius:6px; font-weight:700; font-size:0.75rem; text-decoration:none; border:1px solid #bfdbfe; max-width:100%; transition:all 0.15s ease;" onmouseover="this.style.background='#dbeafe'" onmouseout="this.style.background='#eff6ff'">
               📞 <span style="letter-spacing:0.2px;">${escapeHtml(e.telefono)}</span>
             </a>
           ` : `
@@ -2001,7 +2011,7 @@ function renderB2BCardHTML(e) {
           `}
 
           ${(e.correo_contacto || e.email) ? `
-            <a href="mailto:${e.correo_contacto || e.email}" onclick="event.stopPropagation();" title="Enviar correo a ${e.correo_contacto || e.email}" style="color:#475569; background:#ffffff; padding:3px 7px; border-radius:5px; text-decoration:none; font-size:0.72rem; border:1px solid #cbd5e1; display:inline-flex; align-items:center;">
+            <a href="mailto:${escapeHtml(e.correo_contacto) || escapeHtml(e.email)}" onclick="event.stopPropagation();" title="Enviar correo a ${escapeHtml(e.correo_contacto) || escapeHtml(e.email)}" style="color:#475569; background:#ffffff; padding:3px 7px; border-radius:5px; text-decoration:none; font-size:0.72rem; border:1px solid #cbd5e1; display:inline-flex; align-items:center;">
               ✉️
             </a>
           ` : ''}
@@ -2010,17 +2020,17 @@ function renderB2BCardHTML(e) {
 
       <!-- Acciones de Tarjeta B2B (Sin solapamientos) -->
       <div style="display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px solid #f1f5f9;" onclick="event.stopPropagation();">
-        <button class="btn btn-xs" style="width:100%; background:#2563eb; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; border:none; padding:6px 10px; border-radius:6px; font-size:0.75rem; box-shadow:0 1px 2px rgba(37,99,235,0.25); cursor:pointer;" onclick="openB2BCRMWidget('${e.id}')" title="Abrir CRM y Speech de Llamada Institucional">
+        <button class="btn btn-xs" style="width:100%; background:#2563eb; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; border:none; padding:6px 10px; border-radius:6px; font-size:0.75rem; box-shadow:0 1px 2px rgba(37,99,235,0.25); cursor:pointer;" onclick="openB2BCRMWidget('${jsAttr(e.id)}')" title="Abrir CRM y Speech de Llamada Institucional">
           📞 Iniciar Llamada CRM / Speech
         </button>
 
         <div style="display:flex; gap:6px; align-items:center;">
-          <select style="flex:1; min-width:0; font-size:0.72rem; padding:4px 6px; border-radius:6px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-weight:600;" onchange="quickMoveEmpresaEtapa('${e.id}', this.value)" title="Mover etapa del pipeline B2B">
+          <select style="flex:1; min-width:0; font-size:0.72rem; padding:4px 6px; border-radius:6px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-weight:600;" onchange="quickMoveEmpresaEtapa('${jsAttr(e.id)}', this.value)" title="Mover etapa del pipeline B2B">
             ${B2B_PIPELINE_STAGES.map(s => `
-              <option value="${s.id}" ${(e.etapa_b2b || 'Lead B2B Nuevo') === s.id ? 'selected' : ''}>${s.label}</option>
+              <option value="${escapeHtml(s.id)}" ${(e.etapa_b2b || 'Lead B2B Nuevo') === s.id ? 'selected' : ''}>${escapeHtml(s.label)}</option>
             `).join('')}
           </select>
-          <button class="btn btn-xs btn-outline" style="padding:4px 8px; border-radius:6px; border-color:#cbd5e1; flex-shrink:0;" onclick="openEditEmpresaModal('${e.id}')" title="Editar ficha de la clínica">
+          <button class="btn btn-xs btn-outline" style="padding:4px 8px; border-radius:6px; border-color:#cbd5e1; flex-shrink:0;" onclick="openEditEmpresaModal('${jsAttr(e.id)}')" title="Editar ficha de la clínica">
             ✏️
           </button>
         </div>
@@ -2053,10 +2063,10 @@ function renderB2BTableHTML(empresas) {
         <span style="font-size:0.8rem; font-weight:700; color:var(--slate-800); padding:0 6px;">
           Pág. ${_b2bCurrentPage} / ${totalPages}
         </span>
-        <button class="btn btn-xs btn-outline" onclick="setB2BPage(${_b2bCurrentPage + 1})" ${_b2bCurrentPage >= totalPages ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''}>
+        <button class="btn btn-xs btn-outline" onclick="setB2BPage(${jsAttr(_b2bCurrentPage) + 1})" ${_b2bCurrentPage >= totalPages ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''}>
           Siguiente ▶
         </button>
-        <button class="btn btn-xs btn-outline" onclick="setB2BPage(${totalPages})" ${_b2bCurrentPage >= totalPages ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Última página">
+        <button class="btn btn-xs btn-outline" onclick="setB2BPage(${jsAttr(totalPages)})" ${_b2bCurrentPage >= totalPages ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''} title="Última página">
           ⏭
         </button>
       </div>
@@ -2093,19 +2103,19 @@ function renderB2BTableHTML(empresas) {
               return `
                 <tr>
                   <td>
-                    <div style="font-weight:700; color:var(--slate-900);">${e.nombre_clinica || e.nombre}</div>
-                    <div style="font-size:0.75rem; color:var(--slate-500);">${e.tipo_centro || e.tipo || 'Klinikum'}</div>
+                    <div style="font-weight:700; color:var(--slate-900);">${escapeHtml(e.nombre_clinica) || escapeHtml(e.nombre)}</div>
+                    <div style="font-size:0.75rem; color:var(--slate-500);">${escapeHtml(e.tipo_centro) || escapeHtml(e.tipo) || 'Klinikum'}</div>
                   </td>
                   <td>
-                    <div>${e.ciudad || 'Alemania'}</div>
-                    <div style="font-size:0.75rem; color:var(--slate-500);">${e.region_alemania || e.region || 'DE'}</div>
+                    <div>${escapeHtml(e.ciudad) || 'Alemania'}</div>
+                    <div style="font-size:0.75rem; color:var(--slate-500);">${escapeHtml(e.region_alemania) || escapeHtml(e.region) || 'DE'}</div>
                   </td>
                   <td>
-                    <div style="font-weight:600;">${e.contacto_nombre || e.contacto || 'Sin contacto'} ${contactCount}</div>
+                    <div style="font-weight:600;">${escapeHtml(e.contacto_nombre) || escapeHtml(e.contacto) || 'Sin contacto'} ${contactCount}</div>
                     <div style="font-size:0.75rem; color:var(--slate-500); display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:2px;">
-                      <span>${e.contacto_cargo || 'RRHH'}</span>
-                      ${(e.correo_contacto || e.correo) ? `<a href="mailto:${e.correo_contacto || e.correo}" style="color:#2563eb; text-decoration:none;">✉️ ${e.correo_contacto || e.correo}</a>` : ''}
-                      ${e.telefono ? `<a href="tel:${e.telefono}" style="color:#1d4ed8; font-weight:700; text-decoration:none; background:#eff6ff; padding:1px 6px; border-radius:4px; font-size:0.72rem; border:1px solid #bfdbfe;">📞 ${e.telefono}</a>` : ''}
+                      <span>${escapeHtml(e.contacto_cargo) || 'RRHH'}</span>
+                      ${(e.correo_contacto || e.correo) ? `<a href="mailto:${escapeHtml(e.correo_contacto) || escapeHtml(e.correo)}" style="color:#2563eb; text-decoration:none;">✉️ ${escapeHtml(e.correo_contacto) || escapeHtml(e.correo)}</a>` : ''}
+                      ${e.telefono ? `<a href="tel:${escapeHtml(e.telefono)}" style="color:#1d4ed8; font-weight:700; text-decoration:none; background:#eff6ff; padding:1px 6px; border-radius:4px; font-size:0.72rem; border:1px solid #bfdbfe;">📞 ${escapeHtml(e.telefono)}</a>` : ''}
                     </div>
                   </td>
                   <td>
@@ -2114,12 +2124,12 @@ function renderB2BTableHTML(empresas) {
                     ` : `
                       <div style="font-size:0.75rem; color:#94a3b8; font-style:italic;">Por definir en reunión</div>
                     `}
-                    <div style="font-size:0.75rem; color:var(--slate-600); max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${specs}</div>
+                    <div style="font-size:0.75rem; color:var(--slate-600); max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(specs)}</div>
                   </td>
-                  <td><span class="badge badge-info">${e.nivel_aleman_solicitado || 'B2'}</span></td>
+                  <td><span class="badge badge-info">${escapeHtml(e.nivel_aleman_solicitado) || 'B2'}</span></td>
                   <td>
                     <span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700;">
-                      ${etapa}
+                      ${escapeHtml(etapa)}
                     </span>
                   </td>
                   <td style="font-size:0.8rem; color:var(--slate-500);">
@@ -2127,13 +2137,13 @@ function renderB2BTableHTML(empresas) {
                   </td>
                   <td style="text-align:right;">
                     <div style="display:inline-flex; gap:6px;">
-                      <button class="btn btn-xs" style="background:#2563eb; color:#fff; font-weight:700;" onclick="openB2BCRMWidget('${e.id}')">
+                      <button class="btn btn-xs" style="background:#2563eb; color:#fff; font-weight:700;" onclick="openB2BCRMWidget('${jsAttr(e.id)}')">
                         📞 CRM
                       </button>
-                      <button class="btn btn-xs btn-outline" onclick="openEmpresaDetailModal('${e.id}')">
+                      <button class="btn btn-xs btn-outline" onclick="openEmpresaDetailModal('${jsAttr(e.id)}')">
                         👁️
                       </button>
-                      <button class="btn btn-xs btn-outline" onclick="openEditEmpresaModal('${e.id}')">
+                      <button class="btn btn-xs btn-outline" onclick="openEditEmpresaModal('${jsAttr(e.id)}')">
                         ✏️
                       </button>
                     </div>
@@ -2221,26 +2231,26 @@ function updateB2BCRMModalView() {
         <div>
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="font-size:1.3rem;">🏥</span>
-            <span style="font-size:1.2rem; font-weight:800; color:var(--wine-900);">${emp.nombre_clinica || emp.nombre}</span>
-            <span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700;">${emp.etapa_b2b || 'Lead B2B Nuevo'}</span>
+            <span style="font-size:1.2rem; font-weight:800; color:var(--wine-900);">${escapeHtml(emp.nombre_clinica) || escapeHtml(emp.nombre)}</span>
+            <span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700;">${escapeHtml(emp.etapa_b2b) || 'Lead B2B Nuevo'}</span>
           </div>
           <div style="font-size:0.82rem; color:var(--slate-500); margin-top:2px;">
-            📍 ${emp.ciudad || 'Alemania'} (${emp.region_alemania || emp.region || 'DE'}) · ${emp.tipo_centro || 'Klinikum'} · 🩺 ${plazas} vacantes (${specs})
+            📍 ${escapeHtml(emp.ciudad) || 'Alemania'} (${escapeHtml(emp.region_alemania) || escapeHtml(emp.region) || 'DE'}) · ${escapeHtml(emp.tipo_centro) || 'Klinikum'} · 🩺 ${plazas} vacantes (${escapeHtml(specs)})
           </div>
         </div>
 
         <div style="display:flex; align-items:center; gap:10px;">
           <div style="text-align:right;">
-            <div style="font-weight:700; color:var(--slate-800); font-size:0.875rem;">👤 ${emp.contacto_nombre || emp.contacto || 'RRHH'}</div>
-            <div style="font-size:0.75rem; color:var(--slate-500);">${emp.contacto_cargo || 'Dirección'}</div>
+            <div style="font-weight:700; color:var(--slate-800); font-size:0.875rem;">👤 ${escapeHtml(emp.contacto_nombre) || escapeHtml(emp.contacto) || 'RRHH'}</div>
+            <div style="font-size:0.75rem; color:var(--slate-500);">${escapeHtml(emp.contacto_cargo) || 'Dirección'}</div>
           </div>
           ${emp.telefono ? `
-            <a href="tel:${emp.telefono}" class="btn btn-sm" style="background:#2563eb; color:#fff; text-decoration:none; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-              📞 Llamar ${emp.telefono}
+            <a href="tel:${escapeHtml(emp.telefono)}" class="btn btn-sm" style="background:#2563eb; color:#fff; text-decoration:none; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+              📞 Llamar ${escapeHtml(emp.telefono)}
             </a>
           ` : ''}
           ${emp.correo_contacto ? `
-            <a href="mailto:${emp.correo_contacto}" class="btn btn-sm btn-outline" style="text-decoration:none;">
+            <a href="mailto:${escapeHtml(emp.correo_contacto)}" class="btn btn-sm btn-outline" style="text-decoration:none;">
               📧 Correo
             </a>
           ` : ''}
@@ -2265,8 +2275,8 @@ function updateB2BCRMModalView() {
             <button class="btn btn-xs btn-outline" onclick="navigator.clipboard.writeText(this.nextElementSibling?.innerText || '')">Copiar</button>
           </div>
           <div style="font-size:0.85rem; color:#334155; line-height:1.5; font-style:italic; background:#f8fafc; padding:10px; border-radius:6px;">
-            "Guten Tag Frau/Herr ${contacto}, mein Name ist ${State.currentUser ? State.currentUser.nombre : ''} von der <strong>JN Palabras GmbH</strong> mit Hauptsitz in Heidelberg.<br><br>
-            Wir begleiten hochqualifizierte lateinamerikanische <strong>Pflegefachkräfte und Fachärzte</strong> bei ihrer Anerkennung und nachhaltigen Integration in deutsche Krankenhäuser. Ich melde mich bezüglich Ihres aktuellen Personalbedarfs im Bereich <strong>${specs}</strong> in ${clinica}. Haben Sie zwei Minuten für einen kurzen Austausch?"
+            "Guten Tag Frau/Herr ${escapeHtml(contacto)}, mein Name ist ${State.currentUser ? escapeHtml(State.currentUser.nombre) : ''} von der <strong>JN Palabras GmbH</strong> mit Hauptsitz in Heidelberg.<br><br>
+            Wir begleiten hochqualifizierte lateinamerikanische <strong>Pflegefachkräfte und Fachärzte</strong> bei ihrer Anerkennung und nachhaltigen Integration in deutsche Krankenhäuser. Ich melde mich bezüglich Ihres aktuellen Personalbedarfs im Bereich <strong>${escapeHtml(specs)}</strong> in ${escapeHtml(clinica)}. Haben Sie zwei Minuten für einen kurzen Austausch?"
           </div>
 
           <div style="margin-top:12px; font-size:0.8rem; color:#475569; background:#fffbeb; padding:10px; border-left:4px solid var(--gold-500); border-radius:4px;">
@@ -2318,7 +2328,7 @@ function updateB2BCRMModalView() {
             🤝 Cierre & Coordinación de Videollamada (20 min):
           </div>
           <div style="font-size:0.85rem; color:#334155; line-height:1.5; font-style:italic; background:#f8fafc; padding:10px; border-radius:6px;">
-            "Frau/Herr ${contacto}, para no quitarle más tiempo, le propongo agendar una videollamada de 20 minutos por Teams o Google Meet con nuestro equipo directivo en Heidelberg. Podremos mostrarle los perfiles anónimos de candidatos disponibles que encajan con su demanda.<br><br>
+            "Frau/Herr ${escapeHtml(contacto)}, para no quitarle más tiempo, le propongo agendar una videollamada de 20 minutos por Teams o Google Meet con nuestro equipo directivo en Heidelberg. Podremos mostrarle los perfiles anónimos de candidatos disponibles que encajan con su demanda.<br><br>
             ¿Le viene mejor este martes a las 10:30 o el jueves a las 14:00?"
           </div>
         </div>
@@ -2341,13 +2351,13 @@ function updateB2BCRMModalView() {
       timeline.innerHTML = hist.map(h => `
         <div style="padding:10px 12px; background:#fff; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-weight:700; color:var(--wine-900); font-size:0.8rem;">${h.tipo} · ${h.resultado}</span>
-            <span style="font-size:0.7rem; color:var(--slate-500);">${new Date(h.fecha).toLocaleString()}</span>
+            <span style="font-weight:700; color:var(--wine-900); font-size:0.8rem;">${escapeHtml(h.tipo)} · ${escapeHtml(h.resultado)}</span>
+            <span style="font-size:0.7rem; color:var(--slate-500);">${escapeHtml(new Date(h.fecha).toLocaleString())}</span>
           </div>
-          <div style="font-size:0.8rem; color:#334155; margin-top:4px;">${h.notas}</div>
+          <div style="font-size:0.8rem; color:#334155; margin-top:4px;">${escapeHtml(h.notas)}</div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.7rem; color:#64748b;">
-            <span>Asesor: ${h.asesor}</span>
-            ${h.proxima_cita ? `<span style="font-weight:700; color:#2563eb;">📅 Próxima cita: ${new Date(h.proxima_cita).toLocaleString()}</span>` : ''}
+            <span>Asesor: ${escapeHtml(h.asesor)}</span>
+            ${h.proxima_cita ? `<span style="font-weight:700; color:#2563eb;">📅 Próxima cita: ${escapeHtml(new Date(h.proxima_cita).toLocaleString())}</span>` : ''}
           </div>
         </div>
       `).join('');
@@ -2522,7 +2532,7 @@ function ensureB2BModalsInDOM() {
               <div class="form-group">
                 <label class="form-label" style="font-size:0.75rem;">Avanzar Etapa Pipeline</label>
                 <select class="form-select" id="b2b-log-etapa" style="font-size:0.8rem;">
-                  ${B2B_PIPELINE_STAGES.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                  ${B2B_PIPELINE_STAGES.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group">
@@ -2668,7 +2678,7 @@ function ensureB2BModalsInDOM() {
               <div class="form-group">
                 <label class="form-label">Etapa B2B Inicial</label>
                 <select class="form-select" id="mef-etapa">
-                  ${B2B_PIPELINE_STAGES.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                  ${B2B_PIPELINE_STAGES.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -2712,21 +2722,21 @@ function openEmpresaDetailModal(id) {
     <div style="display:flex; flex-direction:column; gap:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:12px 16px; border-radius:10px;">
         <div>
-          <div style="font-weight:700; color:var(--slate-800); font-size:1.05rem;">${emp.nombre_clinica || emp.nombre}</div>
-          <div style="font-size:0.8rem; color:var(--slate-500);">${emp.tipo_centro || 'Klinikum'} · ${emp.region_alemania || emp.region} (${emp.ciudad})</div>
+          <div style="font-weight:700; color:var(--slate-800); font-size:1.05rem;">${escapeHtml(emp.nombre_clinica) || escapeHtml(emp.nombre)}</div>
+          <div style="font-size:0.8rem; color:var(--slate-500);">${escapeHtml(emp.tipo_centro) || 'Klinikum'} · ${escapeHtml(emp.region_alemania) || escapeHtml(emp.region)} (${escapeHtml(emp.ciudad)})</div>
         </div>
         <span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700; font-size:0.85rem; padding:4px 10px;">
-          ${emp.etapa_b2b || 'Lead B2B Nuevo'}
+          ${escapeHtml(emp.etapa_b2b) || 'Lead B2B Nuevo'}
         </span>
       </div>
 
       <div class="grid grid-2" style="gap:14px;">
         <div style="background:#fff; border:1px solid #e2e8f0; padding:12px; border-radius:8px;">
           <div style="font-size:0.75rem; color:#64748b; font-weight:700; text-transform:uppercase;">Persona de Contacto</div>
-          <div style="font-weight:700; color:var(--slate-900); font-size:0.95rem; margin-top:4px;">👤 ${emp.contacto_nombre || emp.contacto || 'Sin contacto'}</div>
-          <div style="font-size:0.8rem; color:var(--slate-600);">${emp.contacto_cargo || 'RRHH'}</div>
-          <div style="font-size:0.8rem; color:#2563eb; margin-top:4px;">📧 ${emp.correo_contacto || emp.correo || 'Sin correo'}</div>
-          <div style="font-size:0.8rem; color:#16a34a; font-weight:600;">📞 ${emp.telefono || 'Sin teléfono'}</div>
+          <div style="font-weight:700; color:var(--slate-900); font-size:0.95rem; margin-top:4px;">👤 ${escapeHtml(emp.contacto_nombre) || escapeHtml(emp.contacto) || 'Sin contacto'}</div>
+          <div style="font-size:0.8rem; color:var(--slate-600);">${escapeHtml(emp.contacto_cargo) || 'RRHH'}</div>
+          <div style="font-size:0.8rem; color:#2563eb; margin-top:4px;">📧 ${escapeHtml(emp.correo_contacto) || escapeHtml(emp.correo) || 'Sin correo'}</div>
+          <div style="font-size:0.8rem; color:#16a34a; font-weight:600;">📞 ${escapeHtml(emp.telefono) || 'Sin teléfono'}</div>
         </div>
 
         <div style="background:#fff; border:1px solid #e2e8f0; padding:12px; border-radius:8px;">
@@ -2736,9 +2746,9 @@ function openEmpresaDetailModal(id) {
           ` : `
             <div style="font-weight:600; color:#64748b; font-size:0.95rem; margin-top:4px;">🩺 Pendiente de reunión de diagnóstico</div>
           `}
-          <div style="font-size:0.8rem; color:var(--slate-700); margin-top:2px;"><strong>Especialidades:</strong> ${specs}</div>
-          <div style="font-size:0.8rem; color:var(--slate-600); margin-top:2px;"><strong>Nivel Alemán:</strong> ${emp.nivel_aleman_solicitado || 'B2'}</div>
-          <div style="font-size:0.8rem; color:var(--slate-600); margin-top:2px;"><strong>Alojamiento:</strong> ${emp.alojamiento || 'En gestión'}</div>
+          <div style="font-size:0.8rem; color:var(--slate-700); margin-top:2px;"><strong>Especialidades:</strong> ${escapeHtml(specs)}</div>
+          <div style="font-size:0.8rem; color:var(--slate-600); margin-top:2px;"><strong>Nivel Alemán:</strong> ${escapeHtml(emp.nivel_aleman_solicitado) || 'B2'}</div>
+          <div style="font-size:0.8rem; color:var(--slate-600); margin-top:2px;"><strong>Alojamiento:</strong> ${escapeHtml(emp.alojamiento) || 'En gestión'}</div>
         </div>
       </div>
 
@@ -2751,10 +2761,10 @@ function openEmpresaDetailModal(id) {
             ${emp.contactos.slice(1).map(c => `
               <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border-radius:6px; font-size:0.8rem;">
                 <div>
-                  <strong>${c.nombre}</strong> <span style="color:#64748b;">· ${c.cargo}</span>
-                  ${c.email ? `<div style="color:#2563eb; font-size:0.75rem;">📧 ${c.email}</div>` : ''}
+                  <strong>${escapeHtml(c.nombre)}</strong> <span style="color:#64748b;">· ${escapeHtml(c.cargo)}</span>
+                  ${c.email ? `<div style="color:#2563eb; font-size:0.75rem;">📧 ${escapeHtml(c.email)}</div>` : ''}
                 </div>
-                ${c.telefono ? `<div style="color:#16a34a; font-weight:600; font-size:0.8rem;">📞 ${c.telefono}</div>` : ''}
+                ${c.telefono ? `<div style="color:#16a34a; font-weight:600; font-size:0.8rem;">📞 ${escapeHtml(c.telefono)}</div>` : ''}
               </div>
             `).join('')}
           </div>
@@ -2763,7 +2773,7 @@ function openEmpresaDetailModal(id) {
 
       ${emp.notas ? `
         <div style="background:#f1f5f9; padding:12px 14px; border-radius:8px; font-size:0.85rem; color:#334155;">
-          <strong>Notas del Asesor:</strong> ${emp.notas}
+          <strong>Notas del Asesor:</strong> ${escapeHtml(emp.notas)}
         </div>
       ` : ''}
 
@@ -2776,10 +2786,10 @@ function openEmpresaDetailModal(id) {
         ` : (emp.historial_crm || []).map(h => `
           <div style="padding:10px 12px; background:#fff; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px; font-size:0.8rem;">
             <div style="display:flex; justify-content:space-between; font-weight:700;">
-              <span>${h.tipo} · ${h.resultado}</span>
-              <span style="color:#64748b; font-size:0.75rem;">${new Date(h.fecha).toLocaleString()}</span>
+              <span>${escapeHtml(h.tipo)} · ${escapeHtml(h.resultado)}</span>
+              <span style="color:#64748b; font-size:0.75rem;">${escapeHtml(new Date(h.fecha).toLocaleString())}</span>
             </div>
-            <div style="color:#334155; margin-top:4px;">${h.notas}</div>
+            <div style="color:#334155; margin-top:4px;">${escapeHtml(h.notas)}</div>
           </div>
         `).join('')}
       </div>
@@ -2787,14 +2797,14 @@ function openEmpresaDetailModal(id) {
   `;
 
   $('med-footer').innerHTML = `
-    <button class="btn btn-outline" onclick="deleteEmpresaConfirm('${emp.id}')" style="color:var(--danger); border-color:#fca5a5;">
+    <button class="btn btn-outline" onclick="deleteEmpresaConfirm('${jsAttr(emp.id)}')" style="color:var(--danger); border-color:#fca5a5;">
       🗑️ Eliminar Ficha
     </button>
     <div style="display:flex; gap:10px;">
-      <button class="btn btn-outline" onclick="openEditEmpresaModal('${emp.id}')">
+      <button class="btn btn-outline" onclick="openEditEmpresaModal('${jsAttr(emp.id)}')">
         ✏️ Editar Ficha
       </button>
-      <button class="btn btn-primary" onclick="closeModal('modal-empresa-detail'); openB2BCRMWidget('${emp.id}');" style="background:#2563eb; border-color:#2563eb;">
+      <button class="btn btn-primary" onclick="closeModal('modal-empresa-detail'); openB2BCRMWidget('${jsAttr(emp.id)}');" style="background:#2563eb; border-color:#2563eb;">
         📞 Abrir CRM & Llamar
       </button>
     </div>
@@ -2977,7 +2987,7 @@ function normalizeCandidatePhase(rawEstado) {
 function getLanguageBadgeHtml(nivel) {
   const n = (nivel || 'A1').toUpperCase().trim();
   const cls = n.toLowerCase();
-  return `<span class="badge-language ${cls}" title="Nivel actual de idioma alemán"><span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('globe', { size: 11 })}</span> ${n}</span>`;
+  return `<span class="badge-language ${escapeHtml(cls)}" title="Nivel actual de idioma alemán"><span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('globe', { size: 11 })}</span> ${escapeHtml(n)}</span>`;
 }
 
 // ── AGENDA Y TAREAS DEL ASESOR ─────────────────────────────────────
@@ -3089,18 +3099,18 @@ function updateSpeechDrawerView() {
         <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
           <div style="display:flex; align-items:center; gap:10px;">
             <div class="avatar" style="background:${getAvatarColor(c.nombre)}; width:40px; height:40px; font-size:0.9rem;">
-              ${getInitials(c.nombre)}
+              ${escapeHtml(getInitials(c.nombre))}
             </div>
             <div>
-              <div style="font-weight:700; color:var(--slate-900); font-size:0.95rem;">${c.nombre}</div>
+              <div style="font-weight:700; color:var(--slate-900); font-size:0.95rem;">${escapeHtml(c.nombre)}</div>
               <div style="font-size:0.75rem; color:var(--slate-500); display:flex; align-items:center; gap:4px; margin-top:2px;">
                 <span style="display:inline-flex; align-items:center;">${getIcon('mapPin', { size: 11, color: 'var(--slate-400)' })}</span>
-                <span>${c.pais || 'N/A'} · ${c.especialidad && !c.especialidad.includes('Ver Test') ? c.especialidad : (resp.profession || 'Salud')}</span>
+                <span>${escapeHtml(c.pais) || 'N/A'} · ${c.especialidad && !c.especialidad.includes('Ver Test') ? escapeHtml(c.especialidad) : (escapeHtml(resp.profession) || 'Salud')}</span>
               </div>
             </div>
           </div>
           <div style="text-align:right;">
-            <span class="badge-language ${(c.nivel_aleman||'a1').toLowerCase()}"><span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('globe', { size: 11 })}</span> ${c.nivel_aleman && !c.nivel_aleman.includes('Ver Test') ? c.nivel_aleman : (resp.german || 'A1')}</span>
+            <span class="badge-language ${escapeHtml((c.nivel_aleman||'a1').toLowerCase())}"><span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('globe', { size: 11 })}</span> ${c.nivel_aleman && !c.nivel_aleman.includes('Ver Test') ? escapeHtml(c.nivel_aleman) : (escapeHtml(resp.german) || 'A1')}</span>
             <div style="font-size:0.72rem; margin-top:3px;">
               ${isPending ? `<span style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:4px; font-weight:700;">🟡 Solicitud Web</span>` : `<span style="background:#ecfdf5; color:#065f46; padding:2px 6px; border-radius:4px; font-weight:700;">✅ Integrado</span>`}
             </div>
@@ -3110,15 +3120,15 @@ function updateSpeechDrawerView() {
         <!-- Acciones Directas de Llamada & WhatsApp -->
         <div style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:8px 12px; justify-content:space-between;">
           <div style="font-size:0.8rem; font-weight:700; color:var(--slate-800);">
-            📞 ${c.telefono || 'Sin teléfono'}
+            📞 ${escapeHtml(c.telefono) || 'Sin teléfono'}
           </div>
           <div style="display:flex; gap:6px;">
             ${c.telefono ? `
-              <a href="tel:${c.telefono}" class="btn btn-xs" style="background:#2563eb; color:#fff; text-decoration:none; padding:4px 10px; font-weight:700; border-radius:6px; font-size:0.75rem;">
+              <a href="tel:${escapeHtml(c.telefono)}" class="btn btn-xs" style="background:#2563eb; color:#fff; text-decoration:none; padding:4px 10px; font-weight:700; border-radius:6px; font-size:0.75rem;">
                 📞 Llamar
               </a>
               ${waLink ? `
-                <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="btn btn-xs" style="background:#16a34a; color:#fff; text-decoration:none; padding:4px 10px; font-weight:700; border-radius:6px; font-size:0.75rem;">
+                <a href="${safeUrl(waLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs" style="background:#16a34a; color:#fff; text-decoration:none; padding:4px 10px; font-weight:700; border-radius:6px; font-size:0.75rem;">
                   💬 WhatsApp
                 </a>
               ` : ''}
@@ -3130,23 +3140,23 @@ function updateSpeechDrawerView() {
         <div class="speech-app-preview-card" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px; font-size:0.8rem;">
           <div style="font-weight:700; color:var(--wine-800); font-size:0.75rem; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
             <span>📋 Respuestas de la Aplicación</span>
-            <span style="color:#059669; font-weight:800;">Score: ${score} pts</span>
+            <span style="color:#059669; font-weight:800;">Score: ${escapeHtml(score)} pts</span>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:0.78rem;">
-            <div><span style="color:var(--slate-500);">Título:</span> <strong>${resp.degree_check || 'Sí, titulado'}</strong></div>
-            <div><span style="color:var(--slate-500);">Alemán:</span> <strong>${resp.german || c.nivel_aleman || 'A1'}</strong></div>
-            <div><span style="color:var(--slate-500);">Exp.:</span> <strong>${resp.experience || (c.anos_exp ? c.anos_exp + ' años' : '1 - 2 Años')}</strong></div>
-            <div><span style="color:var(--slate-500);">Edad:</span> <strong>${c.edad ? c.edad + ' años' : (resp.age || 'N/D')}</strong></div>
+            <div><span style="color:var(--slate-500);">Título:</span> <strong>${escapeHtml(resp.degree_check) || 'Sí, titulado'}</strong></div>
+            <div><span style="color:var(--slate-500);">Alemán:</span> <strong>${escapeHtml(resp.german) || escapeHtml(c.nivel_aleman) || 'A1'}</strong></div>
+            <div><span style="color:var(--slate-500);">Exp.:</span> <strong>${escapeHtml(resp.experience) || (c.anos_exp ? escapeHtml(c.anos_exp) + ' años' : '1 - 2 Años')}</strong></div>
+            <div><span style="color:var(--slate-500);">Edad:</span> <strong>${c.edad ? escapeHtml(c.edad) + ' años' : (escapeHtml(resp.age) || 'N/D')}</strong></div>
           </div>
           ${c.notas_internas ? `
             <div style="margin-top:6px; font-size:0.75rem; color:#b45309; font-style:italic; border-top:1px dashed #e2e8f0; padding-top:4px;">
-              "${c.notas_internas}"
+              "${escapeHtml(c.notas_internas)}"
             </div>
           ` : ''}
         </div>
 
         ${isPending ? `
-          <button type="button" class="btn btn-sm btn-accept-application" style="width:100%; justify-content:center; padding:9px; border-radius:10px; font-size:0.85rem;" onclick="openAcceptApplicationModal('${c.id}')">
+          <button type="button" class="btn btn-sm btn-accept-application" style="width:100%; justify-content:center; padding:9px; border-radius:10px; font-size:0.85rem;" onclick="openAcceptApplicationModal('${jsAttr(c.id)}')">
             ✅ Aceptar Solicitud & Crear Perfil de Candidato
           </button>
         ` : ''}
@@ -3166,11 +3176,11 @@ function updateSpeechDrawerView() {
   if (script1) {
     script1.innerHTML = `
       <p style="margin-bottom:8px;"><strong>Apertura institucional (Llamada 1er Contacto):</strong></p>
-      <p style="margin-bottom:8px;">"Hola <strong>${nombreSimple}</strong>, muy buenos días/tardes. Te saluda <strong>${State.currentUser ? State.currentUser.nombre.split(' ')[0] : 'tu asesor'}</strong> de <strong>JN Palabras</strong> desde Heidelberg, Alemania."</p>
+      <p style="margin-bottom:8px;">"Hola <strong>${escapeHtml(nombreSimple)}</strong>, muy buenos días/tardes. Te saluda <strong>${State.currentUser ? escapeHtml(State.currentUser.nombre.split(' ')[0]) : 'tu asesor'}</strong> de <strong>JN Palabras</strong> desde Heidelberg, Alemania."</p>
       ${isPending ? `
-        <p style="margin-bottom:8px;">"Nos comunicamos respecto a tu <strong>solicitud de aplicación</strong> que completaste en nuestra web para <strong>${spec}</strong> desde <strong>${pais}</strong>, donde obtuviste <strong>${score} puntos de elegibilidad</strong>. Queremos darte la bienvenida, conversar brevemente sobre los requisitos de homologación y definir si avanzamos a la admisión formal en el programa."</p>
+        <p style="margin-bottom:8px;">"Nos comunicamos respecto a tu <strong>solicitud de aplicación</strong> que completaste en nuestra web para <strong>${escapeHtml(spec)}</strong> desde <strong>${escapeHtml(pais)}</strong>, donde obtuviste <strong>${escapeHtml(score)} puntos de elegibilidad</strong>. Queremos darte la bienvenida, conversar brevemente sobre los requisitos de homologación y definir si avanzamos a la admisión formal en el programa."</p>
       ` : `
-        <p style="margin-bottom:8px;">"Nos comunicamos respecto a tu proceso de postulación como profesional de <strong>${spec}</strong> desde <strong>${pais}</strong>. Revisamos tu expediente y queremos conversar brevemente sobre tus avances."</p>
+        <p style="margin-bottom:8px;">"Nos comunicamos respecto a tu proceso de postulación como profesional de <strong>${escapeHtml(spec)}</strong> desde <strong>${escapeHtml(pais)}</strong>. Revisamos tu expediente y queremos conversar brevemente sobre tus avances."</p>
       `}
       <p style="color:var(--slate-500); font-size:0.8rem; font-style:italic;">💡 Objetivo: Generar confianza inmediata, validar si tiene 5 minutos para hablar y confirmar su título profesional.</p>
     `;
@@ -3180,7 +3190,7 @@ function updateSpeechDrawerView() {
   if (script2) {
     script2.innerHTML = `
       <p style="margin-bottom:8px;"><strong>Si responde con interés ("Sí, me interesa"):</strong></p>
-      <p style="margin-bottom:8px;">"¡Excelente decisión, <strong>${nombreSimple}</strong>! En JN Palabras trabajamos con un programa integral de 4 pasos: validamos tu título universitario (Anerkennung), te capacitamos en alemán médico para el examen oficial FSP y coordinamos tu contrato laboral con hospital."</p>
+      <p style="margin-bottom:8px;">"¡Excelente decisión, <strong>${escapeHtml(nombreSimple)}</strong>! En JN Palabras trabajamos con un programa integral de 4 pasos: validamos tu título universitario (Anerkennung), te capacitamos en alemán médico para el examen oficial FSP y coordinamos tu contrato laboral con hospital."</p>
       <p style="margin-bottom:8px;">"Para avanzar al siguiente paso formal, vamos a agendar tu <strong>sesión de diagnóstico técnico por Google Meet / Zoom</strong>. ¿Tienes disponibilidad mañana a las 10:00 AM o prefieres en la tarde?"</p>
       <p style="color:var(--slate-500); font-size:0.8rem; font-style:italic;">💡 Acción clave: Cerrar fecha y hora para el Meet y enviarle el enlace por WhatsApp.</p>
     `;
@@ -3190,7 +3200,7 @@ function updateSpeechDrawerView() {
   if (script3) {
     script3.innerHTML = `
       <p style="margin-bottom:8px;"><strong>Manejo de Objeciones y Reagendamiento:</strong></p>
-      <p style="margin-bottom:8px;">• <em>Si no puede atender ahora:</em> "Comprendo perfectamente <strong>${nombreSimple}</strong>. ¿Te parece si te marco hoy a las 5:00 PM o mañana a las 10:00 AM por WhatsApp?"</p>
+      <p style="margin-bottom:8px;">• <em>Si no puede atender ahora:</em> "Comprendo perfectamente <strong>${escapeHtml(nombreSimple)}</strong>. ¿Te parece si te marco hoy a las 5:00 PM o mañana a las 10:00 AM por WhatsApp?"</p>
       <p style="margin-bottom:8px;">• <em>Si pregunta por costos:</em> "La gestión de colocación es respaldada por los hospitales contratantes en Alemania, y disponemos de planes de apoyo para el aprendizaje del idioma."</p>
       <p style="margin-bottom:8px;">• <em>Si no tiene nivel de alemán:</em> "No te preocupes, en JN Palabras te formamos desde nivel A1 hasta B2 con profesores especializados en el sector salud."</p>
     `;
@@ -3200,7 +3210,7 @@ function updateSpeechDrawerView() {
   if (script4) {
     script4.innerHTML = `
       <p style="margin-bottom:8px;"><strong>Cierre & Compromiso:</strong></p>
-      <p style="margin-bottom:8px;">"Perfecto <strong>${nombreSimple}</strong>. Te enviamos la confirmación por WhatsApp con los datos de nuestra reunión. Por favor ten a mano tu documento de identidad y tu título profesional para la revisión inicial."</p>
+      <p style="margin-bottom:8px;">"Perfecto <strong>${escapeHtml(nombreSimple)}</strong>. Te enviamos la confirmación por WhatsApp con los datos de nuestra reunión. Por favor ten a mano tu documento de identidad y tu título profesional para la revisión inicial."</p>
       <p style="margin-bottom:8px;">"¡Muchísimas gracias por tu tiempo y bienvenido al proceso de JN Palabras!"</p>
     `;
   }
@@ -3377,8 +3387,8 @@ function renderAdvisorSpeechDrawerAndModals(allCandidatos) {
           <label class="form-label" style="font-weight:700;">Seleccionar Candidato para la Llamada:</label>
           <select class="form-select" id="speech-candidate-select" onchange="onSpeechCandidateSelect(this.value)">
             ${allCandidatos.map(c => `
-              <option value="${c.id}" ${c.id === _currentSpeechCandidateId ? 'selected' : ''}>
-                ${c.nombre} (${c.pais} · ${c.especialidad} · ${c.nivel_aleman || 'A1'})
+              <option value="${escapeHtml(c.id)}" ${c.id === _currentSpeechCandidateId ? 'selected' : ''}>
+                ${escapeHtml(c.nombre)} (${escapeHtml(c.pais)} · ${escapeHtml(c.especialidad)} · ${escapeHtml(c.nivel_aleman) || 'A1'})
               </option>
             `).join('')}
           </select>
@@ -3449,7 +3459,7 @@ function renderAdvisorSpeechDrawerAndModals(allCandidatos) {
               <label class="form-label" style="font-size:0.75rem;">Mover a Fase del Pipeline</label>
               <select class="form-select form-select-sm" id="speech-form-fase">
                 ${PIPELINE_8_FASES.map(f => `
-                  <option value="${f.id}">${f.label}</option>
+                  <option value="${escapeHtml(f.id)}">${escapeHtml(f.label)}</option>
                 `).join('')}
               </select>
             </div>
@@ -3675,7 +3685,7 @@ function renderAsesorDashboard() {
           <div class="dashboard-panel-title">
             <span style="display:inline-flex; align-items:center;">${getIcon('calendar', { size: 20, color: 'var(--wine-800)' })}</span>
             <span>${t('dash_agenda_title', 'Mi Agenda y Tareas del Día')}</span>
-            <span class="agenda-badge-count">${pendingAgendaCount} ${t('filter_pending', 'pendientes').toLowerCase()}</span>
+            <span class="agenda-badge-count">${pendingAgendaCount} ${escapeHtml(t('filter_pending', 'pendientes').toLowerCase())}</span>
           </div>
 
           <button class="btn btn-sm btn-primary" onclick="addNewAgendaTask()" style="display:inline-flex; align-items:center; gap:4px;">
@@ -3705,34 +3715,34 @@ function renderAsesorDashboard() {
           ` : filteredTasks.map(t => `
             <div class="agenda-task-card ${t.completada ? 'completed' : ''}">
               <div class="task-left">
-                <div class="task-checkbox-custom" onclick="toggleAgendaTask('${t.id}')" title="Marcar como completada">
+                <div class="task-checkbox-custom" onclick="toggleAgendaTask('${jsAttr(t.id)}')" title="Marcar como completada">
                   ${t.completada ? `<span style="display:inline-flex; align-items:center;">${getIcon('check', { size: 12, color: 'var(--wine-800)' })}</span>` : ''}
                 </div>
                 <div class="task-body">
-                  <div class="task-title task-text">${t.titulo}</div>
+                  <div class="task-title task-text">${escapeHtml(t.titulo)}</div>
                   <div class="task-sub">
                     <span class="task-time-pill" style="display:inline-flex; align-items:center; gap:3px;">
-                      ${getIcon('clock', { size: 11 })} ${t.hora}
+                      ${getIcon('clock', { size: 11 })} ${escapeHtml(t.hora)}
                     </span>
-                    ${t.candidatoNombre ? `<span style="display:inline-flex; align-items:center; gap:3px;">${getIcon('user', { size: 11 })} <strong>${t.candidatoNombre}</strong></span>` : ''}
-                    ${t.telefono ? `<span style="display:inline-flex; align-items:center; gap:3px;">${getIcon('phone', { size: 11 })} ${t.telefono}</span>` : ''}
+                    ${t.candidatoNombre ? `<span style="display:inline-flex; align-items:center; gap:3px;">${getIcon('user', { size: 11 })} <strong>${escapeHtml(t.candidatoNombre)}</strong></span>` : ''}
+                    ${t.telefono ? `<span style="display:inline-flex; align-items:center; gap:3px;">${getIcon('phone', { size: 11 })} ${escapeHtml(t.telefono)}</span>` : ''}
                   </div>
                 </div>
               </div>
 
               <div class="task-actions">
                 ${t.candidatoId ? `
-                  <button class="btn-task-action speech" onclick="openSpeechWidgetForCandidate('${t.candidatoId}')" title="Abrir Speech de Llamada">
+                  <button class="btn-task-action speech" onclick="openSpeechWidgetForCandidate('${jsAttr(t.candidatoId)}')" title="Abrir Speech de Llamada">
                     <span style="display:inline-flex; align-items:center; gap:3px;">${getIcon('headphones', { size: 12 })} Speech</span>
                   </button>
                 ` : ''}
                 ${t.telefono ? `
-                  <a class="btn-task-action whatsapp" href="https://wa.me/${t.telefono.replace(/[^0-9]/g,'')}" target="_blank" title="Enviar WhatsApp">
+                  <a class="btn-task-action whatsapp" href="https://wa.me/${escapeHtml(t.telefono.replace(/[^0-9]/g,''))}" target="_blank" title="Enviar WhatsApp">
                     <span style="display:inline-flex; align-items:center; gap:3px;">${getIcon('whatsapp', { size: 12 })} WhatsApp</span>
                   </a>
                 ` : ''}
                 ${t.enlace ? `
-                  <button class="btn-task-action" onclick="navigator.clipboard.writeText('${t.enlace}'); showToast('Copiado', 'Enlace de reunión copiado al portapapeles.', 'success');" title="Copiar enlace de Google Meet/Zoom">
+                  <button class="btn-task-action" onclick="navigator.clipboard.writeText('${jsAttr(t.enlace)}'); showToast('Copiado', 'Enlace de reunión copiado al portapapeles.', 'success');" title="Copiar enlace de Google Meet/Zoom">
                     <span style="display:inline-flex; align-items:center; gap:3px;">${getIcon('link', { size: 12 })} Meet</span>
                   </button>
                 ` : ''}
@@ -3762,10 +3772,10 @@ function renderAsesorDashboard() {
                   ${getIcon(n.iconName || 'bell', { size: 16 })}
                 </div>
                 <div class="notification-content">
-                  <div class="notification-title">${n.titulo}</div>
-                  <div class="notification-desc">${n.descripcion}</div>
+                  <div class="notification-title">${escapeHtml(n.titulo)}</div>
+                  <div class="notification-desc">${escapeHtml(n.descripcion)}</div>
                   <div class="notification-time" style="display:flex; align-items:center; gap:4px;">
-                    <span style="display:inline-flex; align-items:center;">${getIcon('clock', { size: 10 })}</span> ${n.tiempo}
+                    <span style="display:inline-flex; align-items:center;">${getIcon('clock', { size: 10 })}</span> ${escapeHtml(n.tiempo)}
                   </div>
                 </div>
               </div>
@@ -3780,7 +3790,7 @@ function renderAsesorDashboard() {
               <span style="display:inline-flex; align-items:center;">${getIcon('clipboard', { size: 18, color: 'var(--wine-800)' })}</span>
               <span>Mensajes & Notas de Seguimiento</span>
             </div>
-            <button class="btn btn-sm btn-outline" onclick="openQuickNoteModal('${allCandidatos[0]?.id || ''}')" style="display:inline-flex; align-items:center; gap:4px;">
+            <button class="btn btn-sm btn-outline" onclick="openQuickNoteModal('${jsAttr(allCandidatos[0]?.id) || ''}')" style="display:inline-flex; align-items:center; gap:4px;">
               ${getIcon('edit', { size: 11 })} Nueva Nota
             </button>
           </div>
@@ -3791,13 +3801,13 @@ function renderAsesorDashboard() {
                 <div class="recent-note-header">
                   <div class="recent-note-cand" style="display:flex; align-items:center; gap:4px;">
                     <span style="display:inline-flex; align-items:center;">${getIcon('user', { size: 12, color: 'var(--wine-800)' })}</span>
-                    ${m.candidato}
+                    ${escapeHtml(m.candidato)}
                   </div>
-                  <div class="recent-note-date">${m.fecha}</div>
+                  <div class="recent-note-date">${escapeHtml(m.fecha)}</div>
                 </div>
-                <div class="recent-note-text">${m.texto}</div>
+                <div class="recent-note-text">${escapeHtml(m.texto)}</div>
                 <div style="font-size:0.7rem; color:var(--slate-400); margin-top:2px;">
-                  Registrado por: <strong>${m.autor}</strong>
+                  Registrado por: <strong>${escapeHtml(m.autor)}</strong>
                 </div>
               </div>
             `).join('')}
@@ -3833,27 +3843,27 @@ function renderAsesorKanban() {
         ${PIPELINE_8_FASES.map((col, index) => {
           const cards = candidatos.filter(c => normalizeCandidatePhase(c.estado_proceso) === col.id);
           return `
-            <div class="kanban-8col" data-col="${col.id}" id="col-${col.id.replace(/\s+/g,'-')}">
+            <div class="kanban-8col" data-col="${escapeHtml(col.id)}" id="col-${escapeHtml(col.id.replace(/\s+/g,'-'))}">
               <div class="kanban-8col-header" style="border-top: 3px solid ${col.color};">
                 <span class="kanban-8col-title">
                   <span style="display:inline-flex; align-items:center; margin-right:5px;">${getIcon(col.iconName, { size: 15, color: col.color })}</span>
-                  ${index + 1}. ${(typeof i18n !== 'undefined' && i18n.getPipelinePhaseLabel) ? i18n.getPipelinePhaseLabel(col.id, col.label) : col.label}
+                  ${index + 1}. ${(typeof i18n !== 'undefined' && i18n.getPipelinePhaseLabel) ? i18n.getPipelinePhaseLabel(col.id, col.label) : escapeHtml(col.label)}
                 </span>
                 <span class="kanban-8col-count">${cards.length}</span>
               </div>
-              <div class="kanban-drop-zone kanban-8col-dropzone" data-col="${col.id}">
+              <div class="kanban-drop-zone kanban-8col-dropzone" data-col="${escapeHtml(col.id)}">
                 ${cards.map(c => `
-                  <div class="kanban-card kanban-card-redesign" draggable="true" data-id="${c.id}" data-col="${col.id}">
+                  <div class="kanban-card kanban-card-redesign" draggable="true" data-id="${escapeHtml(c.id)}" data-col="${escapeHtml(col.id)}">
                     
-                    <div class="kanban-card-top" onclick="openCandidateDetail('${c.id}')" style="cursor:pointer;">
+                    <div class="kanban-card-top" onclick="openCandidateDetail('${jsAttr(c.id)}')" style="cursor:pointer;">
                       <div class="kanban-card-avatar" style="background:${getAvatarColor(c.nombre)};">
-                        ${getInitials(c.nombre)}
+                        ${escapeHtml(getInitials(c.nombre))}
                       </div>
                       <div class="kanban-card-info">
-                        <div class="kanban-card-name" title="${c.nombre}">${c.nombre}</div>
+                        <div class="kanban-card-name" title="${escapeHtml(c.nombre)}">${escapeHtml(c.nombre)}</div>
                         <div class="kanban-card-meta" style="display:flex; align-items:center; gap:4px;">
                           <span style="display:inline-flex; align-items:center;">${getIcon('mapPin', { size: 11, color: 'var(--slate-400)' })}</span>
-                          <span>${c.pais || 'No indicado'} · ${c.especialidad || 'Salud'}</span>
+                          <span>${escapeHtml(c.pais) || 'No indicado'} · ${escapeHtml(c.especialidad) || 'Salud'}</span>
                         </div>
                       </div>
                     </div>
@@ -3869,24 +3879,24 @@ function renderAsesorKanban() {
 
                       <div class="badge-advisor-small" title="Asesor asignado">
                         <span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('user', { size: 11, color: 'var(--wine-800)' })}</span>
-                        <span>${c.nombre_asesor ? c.nombre_asesor.split(' ')[0] : 'Sin asignar'}</span>
+                        <span>${c.nombre_asesor ? escapeHtml(c.nombre_asesor.split(' ')[0]) : 'Sin asignar'}</span>
                       </div>
                     </div>
 
                     <!-- Menú de Acciones Rápidas en Tarjeta -->
                     <div class="kanban-card-hover-actions">
-                      <button class="card-quick-btn" onclick="event.stopPropagation(); openCandidateDetail('${c.id}');" title="Ver Expediente / Solicitud Completa">
+                      <button class="card-quick-btn" onclick="event.stopPropagation(); openCandidateDetail('${jsAttr(c.id)}');" title="Ver Expediente / Solicitud Completa">
                         <span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('eye', { size: 12 })}</span> Solicitud
                       </button>
-                      <button class="card-quick-btn speech-btn" onclick="event.stopPropagation(); openSpeechWidgetForCandidate('${c.id}');" title="Llamada 1er Contacto CRM con Speech">
+                      <button class="card-quick-btn speech-btn" onclick="event.stopPropagation(); openSpeechWidgetForCandidate('${jsAttr(c.id)}');" title="Llamada 1er Contacto CRM con Speech">
                         <span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('phone', { size: 12 })}</span> Llamar
                       </button>
                       ${(c.estado_solicitud === 'Pendiente' || (col.id === 'Lead Nuevo' && !c.aprobado_por)) ? `
-                        <button class="card-quick-btn" style="color:#059669; border-color:#86efac; background:#f0fdf4; font-weight:700;" onclick="event.stopPropagation(); openAcceptApplicationModal('${c.id}');" title="Aceptar Solicitud & Crear Perfil">
+                        <button class="card-quick-btn" style="color:#059669; border-color:#86efac; background:#f0fdf4; font-weight:700;" onclick="event.stopPropagation(); openAcceptApplicationModal('${jsAttr(c.id)}');" title="Aceptar Solicitud & Crear Perfil">
                           ✅ Aceptar
                         </button>
                       ` : `
-                        <button class="card-quick-btn" onclick="event.stopPropagation(); openQuickNoteModal('${c.id}');" title="Añadir Nota Rápida">
+                        <button class="card-quick-btn" onclick="event.stopPropagation(); openQuickNoteModal('${jsAttr(c.id)}');" title="Añadir Nota Rápida">
                           <span style="display:inline-flex; align-items:center; margin-right:3px;">${getIcon('edit', { size: 12 })}</span> Nota
                         </button>
                       `}
@@ -3919,22 +3929,22 @@ function renderAsesorKanban() {
               ${candidatos.map(c => `
                 <tr>
                   <td>
-                    <div class="td-avatar" onclick="openCandidateDetail('${c.id}')" style="cursor:pointer;">
-                      <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${getInitials(c.nombre)}</div>
-                      <div class="td-name">${c.nombre}</div>
+                    <div class="td-avatar" onclick="openCandidateDetail('${jsAttr(c.id)}')" style="cursor:pointer;">
+                      <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${escapeHtml(getInitials(c.nombre))}</div>
+                      <div class="td-name">${escapeHtml(c.nombre)}</div>
                     </div>
                   </td>
                   <td>
                     <div style="display:flex; align-items:center; gap:5px;">
                       <span style="display:inline-flex; align-items:center;">${getIcon('mapPin', { size: 12, color: 'var(--slate-400)' })}</span>
-                      <span>${c.pais || 'N/A'} · ${c.especialidad || 'Salud'}</span>
+                      <span>${escapeHtml(c.pais) || 'N/A'} · ${escapeHtml(c.especialidad) || 'Salud'}</span>
                     </div>
                   </td>
                   <td>${getLanguageBadgeHtml(c.nivel_aleman)}</td>
                   <td>
                     ${c.id_asesor ? `
                       <span class="badge badge-info" style="display:inline-flex; align-items:center; gap:4px;">
-                        <span style="display:inline-flex; align-items:center;">${getIcon('user', { size: 11 })}</span> ${c.nombre_asesor}
+                        <span style="display:inline-flex; align-items:center;">${getIcon('user', { size: 11 })}</span> ${escapeHtml(c.nombre_asesor)}
                       </span>
                     ` : `
                       <span class="badge badge-danger" style="display:inline-flex; align-items:center; gap:4px;">
@@ -3947,13 +3957,13 @@ function renderAsesorKanban() {
                   </td>
                   <td>
                     <div style="display:flex; gap:6px;">
-                      <button class="btn btn-sm btn-outline" onclick="openCandidateDetail('${c.id}')" title="Ver Expediente">
+                      <button class="btn btn-sm btn-outline" onclick="openCandidateDetail('${jsAttr(c.id)}')" title="Ver Expediente">
                         <span style="display:inline-flex; align-items:center;">${getIcon('eye', { size: 13 })}</span>
                       </button>
-                      <button class="btn btn-sm btn-outline" onclick="openSpeechWidgetForCandidate('${c.id}')" title="Llamar con Speech">
+                      <button class="btn btn-sm btn-outline" onclick="openSpeechWidgetForCandidate('${jsAttr(c.id)}')" title="Llamar con Speech">
                         <span style="display:inline-flex; align-items:center;">${getIcon('headphones', { size: 13 })}</span>
                       </button>
-                      <button class="btn btn-sm btn-outline" onclick="openQuickNoteModal('${c.id}')" title="Añadir Nota">
+                      <button class="btn btn-sm btn-outline" onclick="openQuickNoteModal('${jsAttr(c.id)}')" title="Añadir Nota">
                         <span style="display:inline-flex; align-items:center;">${getIcon('edit', { size: 13 })}</span>
                       </button>
                     </div>
@@ -4031,7 +4041,7 @@ async function guardarNuevoCandidato() {
     return;
   }
   
-  await DB.createCandidato({
+  const creado = await DB.createCandidato({
     nombre,
     especialidad,
     pais,
@@ -4039,6 +4049,7 @@ async function guardarNuevoCandidato() {
     estado_proceso: 'Postulación',
     estado_homologacion: 'Pendiente'
   });
+  if (!creado || !creado.id) { showToast('No se pudo guardar', DB.errorCandidato, 'error', 7000); return; }
   
   closeModal('modal-nuevo-candidato');
   showToast('Éxito', 'Candidato agregado exitosamente', 'success');
@@ -4193,8 +4204,8 @@ function getCandidateAvatarIllustration(c) {
   if (hasPhotoUrl) {
     return `
       <div class="candidate-avatar-wrap" style="background:#f1f5f9;border:3px solid #ffffff;box-shadow:0 8px 24px rgba(0,0,0,0.08);">
-        <img src="${c.foto}" alt="${c.nombre}" style="width:100%;height:100%;object-fit:cover;border-radius:24px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-        <div style="display:none;width:100%;height:100%;border-radius:24px;background:${bgGradient};align-items:center;justify-content:center;color:#ffffff;font-size:2.2rem;font-weight:800;font-family:var(--font-heading);">${initials}</div>
+        <img src="${safeUrl(c.foto)}" alt="${escapeHtml(c.nombre)}" style="width:100%;height:100%;object-fit:cover;border-radius:24px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+        <div style="display:none;width:100%;height:100%;border-radius:24px;background:${bgGradient};align-items:center;justify-content:center;color:#ffffff;font-size:2.2rem;font-weight:800;font-family:var(--font-heading);">${escapeHtml(initials)}</div>
         <span class="candidate-status-dot" title="En línea / Activo en el programa"></span>
       </div>
     `;
@@ -4202,7 +4213,7 @@ function getCandidateAvatarIllustration(c) {
 
   return `
     <div class="candidate-avatar-wrap" style="background:${bgGradient};border:3px solid #ffffff;box-shadow:0 8px 24px rgba(0,0,0,0.08);color:#ffffff;display:flex;align-items:center;justify-content:center;">
-      <span style="font-size:2.2rem;font-weight:800;letter-spacing:1px;font-family:var(--font-heading);">${initials}</span>
+      <span style="font-size:2.2rem;font-weight:800;letter-spacing:1px;font-family:var(--font-heading);">${escapeHtml(initials)}</span>
       <span class="candidate-status-dot" title="En línea / Activo en el programa"></span>
     </div>
   `;
@@ -4567,7 +4578,7 @@ function renderApplicationDetailsCardHTML(c) {
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <span class="badge ${score >= 20 ? 'badge-success' : 'badge-warning'}" style="font-size:0.8rem; font-weight:800; padding:6px 14px; border-radius:999px;">
-            ⭐ Score: ${score} pts (${score >= 20 ? 'ELEGIBLE' : 'POR VALIDAR'})
+            ⭐ Score: ${escapeHtml(score)} pts (${score >= 20 ? 'ELEGIBLE' : 'POR VALIDAR'})
           </span>
         </div>
       </div>
@@ -4578,12 +4589,12 @@ function renderApplicationDetailsCardHTML(c) {
           <div>
             <div style="font-size:0.72rem; color:var(--slate-500); font-weight:700; text-transform:uppercase;">Teléfono / WhatsApp</div>
             <div style="font-weight:700; color:var(--slate-900); font-size:0.95rem; display:flex; align-items:center; gap:8px; margin-top:2px;">
-              <span>${c.telefono || 'No registrado'}</span>
+              <span>${escapeHtml(c.telefono) || 'No registrado'}</span>
               ${c.telefono ? `
-                <a href="tel:${c.telefono}" class="btn-xs btn-outline" style="text-decoration:none; display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; padding:3px 8px; border-radius:6px; color:#2563eb; border-color:#93c5fd; background:#ffffff;" title="Llamar teléfono">
+                <a href="tel:${escapeHtml(c.telefono)}" class="btn-xs btn-outline" style="text-decoration:none; display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; padding:3px 8px; border-radius:6px; color:#2563eb; border-color:#93c5fd; background:#ffffff;" title="Llamar teléfono">
                   📞 Llamar
                 </a>
-                <a href="${waLink}" target="_blank" rel="noopener noreferrer" class="btn-xs btn-outline" style="text-decoration:none; display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; padding:3px 8px; border-radius:6px; color:#16a34a; border-color:#86efac; background:#ffffff;" title="Abrir chat de WhatsApp">
+                <a href="${safeUrl(waLink)}" target="_blank" rel="noopener noreferrer" class="btn-xs btn-outline" style="text-decoration:none; display:inline-flex; align-items:center; gap:4px; font-size:0.75rem; padding:3px 8px; border-radius:6px; color:#16a34a; border-color:#86efac; background:#ffffff;" title="Abrir chat de WhatsApp">
                   💬 WhatsApp
                 </a>
               ` : ''}
@@ -4593,19 +4604,19 @@ function renderApplicationDetailsCardHTML(c) {
           <div>
             <div style="font-size:0.72rem; color:var(--slate-500); font-weight:700; text-transform:uppercase;">Correo Electrónico</div>
             <div style="font-weight:600; color:var(--slate-900); font-size:0.9rem; margin-top:2px;">
-              ${c.correo ? `<a href="mailto:${c.correo}" style="color:var(--wine-800); text-decoration:none;">${c.correo}</a>` : 'No registrado'}
+              ${c.correo ? `<a href="mailto:${escapeHtml(c.correo)}" style="color:var(--wine-800); text-decoration:none;">${escapeHtml(c.correo)}</a>` : 'No registrado'}
             </div>
           </div>
 
           <div>
             <div style="font-size:0.72rem; color:var(--slate-500); font-weight:700; text-transform:uppercase;">País & Edad</div>
             <div style="font-weight:600; color:var(--slate-900); font-size:0.9rem; margin-top:2px;">
-              ${c.pais || 'No indicado'} · ${c.edad ? c.edad + ' años' : (c.respuestas_elegibilidad?.age || 'Edad n/d')}
+              ${escapeHtml(c.pais) || 'No indicado'} · ${c.edad ? escapeHtml(c.edad) + ' años' : (escapeHtml(c.respuestas_elegibilidad?.age) || 'Edad n/d')}
             </div>
           </div>
         </div>
 
-        <button class="btn btn-sm btn-crm-call" onclick="openSpeechWidgetForCandidate('${c.id}')" title="Abrir Panel CRM con Speech Guiado y Registro de Llamada">
+        <button class="btn btn-sm btn-crm-call" onclick="openSpeechWidgetForCandidate('${jsAttr(c.id)}')" title="Abrir Panel CRM con Speech Guiado y Registro de Llamada">
           <span style="display:inline-flex; align-items:center;">${getIcon('phone', { size: 14, color: '#ffffff' })}</span>
           Llamada 1er Contacto (CRM)
         </button>
@@ -4621,7 +4632,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Título Universitario (3+ años)</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${tieneTitulo}
+            ${escapeHtml(tieneTitulo)}
           </div>
         </div>
 
@@ -4632,7 +4643,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Sector Profesional</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${sector}
+            ${escapeHtml(sector)}
           </div>
         </div>
 
@@ -4643,7 +4654,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Profesión / Especialidad</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:#801020;">
-            ${profesion}
+            ${escapeHtml(profesion)}
           </div>
         </div>
 
@@ -4654,7 +4665,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Rango de Edad</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${rangoEdad}
+            ${escapeHtml(rangoEdad)}
           </div>
         </div>
 
@@ -4665,7 +4676,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Nivel Educativo Máximo</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${nivelEdu}
+            ${escapeHtml(nivelEdu)}
           </div>
         </div>
 
@@ -4676,7 +4687,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Experiencia Laboral</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${experiencia}
+            ${escapeHtml(experiencia)}
           </div>
         </div>
 
@@ -4687,7 +4698,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Nivel de Alemán Declarado</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${nivelAleman}
+            ${escapeHtml(nivelAleman)}
           </div>
         </div>
 
@@ -4698,7 +4709,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Lugar de Residencia</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${residencia}
+            ${escapeHtml(residencia)}
           </div>
         </div>
 
@@ -4709,7 +4720,7 @@ function renderApplicationDetailsCardHTML(c) {
             <span style="font-size:0.72rem; font-weight:700; color:var(--slate-500); text-transform:uppercase;">Estado Civil</span>
           </div>
           <div style="font-size:0.925rem; font-weight:700; color:var(--slate-900);">
-            ${estadoCivil}
+            ${escapeHtml(estadoCivil)}
           </div>
         </div>
 
@@ -4721,21 +4732,37 @@ function renderApplicationDetailsCardHTML(c) {
           <span>💬</span> Comentarios Adicionales del Postulante
         </div>
         <p style="margin:0; font-size:0.875rem; color:#7c2d12; font-style:italic; line-height:1.45;">
-          "${comentarios}"
+          "${escapeHtml(comentarios)}"
         </p>
       </div>
     </div>
   `;
 }
 
+// Todo dato que se pinta con innerHTML pasa por una de estas tres funciones:
+//   escapeHtml → texto y atributos · jsAttr → dentro de onclick="f('…')" · safeUrl → href/src completos
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined || str === false || Number.isNaN(str)) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+// El navegador deshace el escape HTML antes de ejecutar un onclick: ahí hace falta escapar también para JavaScript.
+function jsAttr(v) {
+  if (v === null || v === undefined) return '';
+  return String(v).replace(/[\\'"`<>&\n\r\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+// Solo admite enlaces web, de contacto, rutas propias y archivos; nunca javascript:
+function safeUrl(url) {
+  const u = String(url === null || url === undefined ? '' : url).trim();
+  const esquema = u.replace(/[\u0000-\u0020]/g, '').match(/^([a-z][a-z0-9+.-]*):/i);
+  if (esquema && !/^(https?|mailto|tel|blob|data)$/i.test(esquema[1])) return '#';
+  return escapeHtml(u);
 }
 
 /* ──────────────────────────────────────────────────────────────────
@@ -4777,7 +4804,7 @@ function renderProgramPhasesSummaryHTML(c) {
           <p style="margin:4px 0 0 38px; font-size:0.82rem; color:#64748b;">Flujo integral interconectado: Evaluación de perfil, clases de alemán, expediente y vinculación con la empresa contratante</p>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <button type="button" class="btn btn-xs btn-outline" onclick="openAdvanceProgramPhaseModal('${c.id}')" style="font-weight:700; border-color:#801020; color:#801020; border-radius:10px; padding:6px 14px; background:#fdf2f4;" title="Cambiar la fase oficial del candidato">
+          <button type="button" class="btn btn-xs btn-outline" onclick="openAdvanceProgramPhaseModal('${jsAttr(c.id)}')" style="font-weight:700; border-color:#801020; color:#801020; border-radius:10px; padding:6px 14px; background:#fdf2f4;" title="Cambiar la fase oficial del candidato">
             ⚡ Cambiar Fase Oficial
           </button>
         </div>
@@ -4793,7 +4820,7 @@ function renderProgramPhasesSummaryHTML(c) {
             </span>
           </div>
           <div style="font-size:0.88rem; color:#1e293b; font-weight:700; margin-bottom:4px;">
-            Elegibilidad: ${c.puntaje_elegibilidad || 28} / 30 pts
+            Elegibilidad: ${escapeHtml(c.puntaje_elegibilidad) || 28} / 30 pts
           </div>
           <div style="font-size:0.8rem; color:#64748b; line-height:1.45;">
             Asesor Responsable: <strong style="color:#0f172a;">${escapeHtml(asesorNombre)}</strong><br>
@@ -4801,7 +4828,7 @@ function renderProgramPhasesSummaryHTML(c) {
           </div>
           <div style="margin-top:10px;">
             ${!isAdmitted ? `
-              <button type="button" class="btn btn-xs btn-primary" onclick="openAcceptApplicationModal('${c.id}')" style="background:#16a34a; border-color:#16a34a; border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px;">
+              <button type="button" class="btn btn-xs btn-primary" onclick="openAcceptApplicationModal('${jsAttr(c.id)}')" style="background:#16a34a; border-color:#16a34a; border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px;">
                 ⭐ Admitir al Programa
               </button>
             ` : `
@@ -4819,14 +4846,14 @@ function renderProgramPhasesSummaryHTML(c) {
             </span>
           </div>
           <div style="font-size:0.88rem; color:#1e293b; font-weight:700; margin-bottom:4px;">
-            Asistencia: ${pctAsistencia}% (${hrsAsistencia} hrs)
+            Asistencia: ${escapeHtml(pctAsistencia)}% (${escapeHtml(hrsAsistencia)} hrs)
           </div>
           <div style="font-size:0.8rem; color:#64748b; line-height:1.45;">
             Profesor(a): <strong style="color:#0f172a;">${escapeHtml(profNombre)}</strong><br>
             Seguimiento: <span style="color:#0284c7; font-weight:600;">Asistencia a clases para visado ZAV</span>
           </div>
           <div style="margin-top:10px;">
-            <button type="button" class="btn btn-xs btn-outline" onclick="openUpdateGermanProgressModal('${c.id}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#0284c7; border-color:#bae6fd; background:#ffffff;">
+            <button type="button" class="btn btn-xs btn-outline" onclick="openUpdateGermanProgressModal('${jsAttr(c.id)}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#0284c7; border-color:#bae6fd; background:#ffffff;">
               🇩🇪 Registrar Asistencia / Nivel
             </button>
           </div>
@@ -4848,7 +4875,7 @@ function renderProgramPhasesSummaryHTML(c) {
             Apostillas: <span style="color:#ea580c; font-weight:600;">Verificadas por asesor</span>
           </div>
           <div style="margin-top:10px;">
-            <button type="button" class="btn btn-xs btn-outline" onclick="openCandidateDossierModal('${c.id}', 'docs')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#c2410c; border-color:#fed7aa; background:#ffffff;">
+            <button type="button" class="btn btn-xs btn-outline" onclick="openCandidateDossierModal('${jsAttr(c.id)}', 'docs')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#c2410c; border-color:#fed7aa; background:#ffffff;">
               📁 Gestionar y Validar Docs
             </button>
           </div>
@@ -4870,7 +4897,7 @@ function renderProgramPhasesSummaryHTML(c) {
             Revisión: <span style="color:#7e22ce; font-weight:600;">Empresa revisa perfil asignado</span>
           </div>
           <div style="margin-top:10px;">
-            <button type="button" class="btn btn-xs btn-outline" onclick="openAssignCompanyModal('${c.id}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#7e22ce; border-color:#d8b4fe; background:#ffffff;">
+            <button type="button" class="btn btn-xs btn-outline" onclick="openAssignCompanyModal('${jsAttr(c.id)}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#7e22ce; border-color:#d8b4fe; background:#ffffff;">
               🏢 ${empresaNombre ? 'Cambiar Empresa / Puesto' : 'Vincular Empresa & Vacante'}
             </button>
           </div>
@@ -4892,7 +4919,7 @@ function renderProgramPhasesSummaryHTML(c) {
             Oferta: <span style="color:#be185d; font-weight:600;">Carta de oferta / Arbeitsvertrag</span>
           </div>
           <div style="margin-top:10px;">
-            <button type="button" class="btn btn-xs btn-outline" onclick="openScheduleInterviewModal('${c.id}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#be185d; border-color:#fbcfe8; background:#ffffff;">
+            <button type="button" class="btn btn-xs btn-outline" onclick="openScheduleInterviewModal('${jsAttr(c.id)}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#be185d; border-color:#fbcfe8; background:#ffffff;">
               📅 Agendar Entrevista
             </button>
           </div>
@@ -4914,7 +4941,7 @@ function renderProgramPhasesSummaryHTML(c) {
             Destino: <span style="color:#15803d; font-weight:600;">Alemania (Hospital Empleador)</span>
           </div>
           <div style="margin-top:10px;">
-            <button type="button" class="btn btn-xs btn-outline" onclick="openAdvanceProgramPhaseModal('${c.id}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#15803d; border-color:#bbf7d0; background:#ffffff;">
+            <button type="button" class="btn btn-xs btn-outline" onclick="openAdvanceProgramPhaseModal('${jsAttr(c.id)}')" style="border-radius:8px; font-weight:700; font-size:0.75rem; padding:4px 12px; color:#15803d; border-color:#bbf7d0; background:#ffffff;">
               ✈️ Gestionar Visado / Éxito
             </button>
           </div>
@@ -5005,16 +5032,16 @@ function renderCandidateProfileHTML(c) {
           <h1 class="candidate-profile-title">${t('prof_title', 'Perfil del Candidato')}</h1>
         </div>
         <div class="candidate-topbar-actions">
-          <button class="btn-pill-outline" onclick="openCandidateDossierModal('${c.id}', 'docs')" style="color:#801020;border-color:#fecdd3;background:#fff5f5;" title="Ver toda la documentación del expediente">
+          <button class="btn-pill-outline" onclick="openCandidateDossierModal('${jsAttr(c.id)}', 'docs')" style="color:#801020;border-color:#fecdd3;background:#fff5f5;" title="Ver toda la documentación del expediente">
             ${t('prof_view_docs', '📁 VER DOCUMENTACIÓN')}
           </button>
-          <button class="btn-pill-outline" onclick="exportCandidateProfilePDF('${c.id}')" title="Descargar o imprimir perfil en PDF">
+          <button class="btn-pill-outline" onclick="exportCandidateProfilePDF('${jsAttr(c.id)}')" title="Descargar o imprimir perfil en PDF">
             ${t('prof_export_pdf', 'EXPORTAR PDF')}
           </button>
-          <button class="btn-pill-primary" onclick="openEditCandidateModal('${c.id}')" title="Editar datos del candidato">
+          <button class="btn-pill-primary" onclick="openEditCandidateModal('${jsAttr(c.id)}')" title="Editar datos del candidato">
             ${t('prof_edit_profile', 'EDITAR PERFIL')}
           </button>
-          <button class="btn-pill-outline" onclick="deleteCandidateConfirm('${c.id}', '${escapeHtml(c.nombre)}')" style="color:#dc2626;border-color:#fecdd3;background:#ffffff;" title="Eliminar este candidato del sistema">
+          <button class="btn-pill-outline" onclick="deleteCandidateConfirm('${jsAttr(c.id)}', '${jsAttr(c.nombre)}')" style="color:#dc2626;border-color:#fecdd3;background:#ffffff;" title="Eliminar este candidato del sistema">
             ${t('prof_delete', '🗑️ ELIMINAR')}
           </button>
         </div>
@@ -5030,7 +5057,7 @@ function renderCandidateProfileHTML(c) {
             <div>
               <div style="font-size:1.05rem; font-weight:800; color:#92400e; margin-bottom:3px; display:flex; align-items:center; gap:8px;">
                 Solicitud de Aplicación Recibida — Pendiente de Aceptación
-                <span style="font-size:0.75rem; background:#fbbf24; color:#78350f; padding:2px 8px; border-radius:999px; font-weight:700;">${c.puntaje_elegibilidad !== undefined ? c.puntaje_elegibilidad + ' pts' : 'Nuevo Lead'}</span>
+                <span style="font-size:0.75rem; background:#fbbf24; color:#78350f; padding:2px 8px; border-radius:999px; font-weight:700;">${c.puntaje_elegibilidad !== undefined ? escapeHtml(c.puntaje_elegibilidad) + ' pts' : 'Nuevo Lead'}</span>
               </div>
               <p style="font-size:0.835rem; color:#78350f; margin:0; line-height:1.45;">
                 Antes de formalizar e integrar el perfil del candidato al programa, revisa la información de su aplicación, realiza la <strong>llamada de primer contacto</strong> y acepta su solicitud.
@@ -5038,15 +5065,15 @@ function renderCandidateProfileHTML(c) {
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <button class="btn-crm-call" onclick="openSpeechWidgetForCandidate('${c.id}')" title="Hacer llamada de primer contacto vinculada al CRM con script guiado">
+            <button class="btn-crm-call" onclick="openSpeechWidgetForCandidate('${jsAttr(c.id)}')" title="Hacer llamada de primer contacto vinculada al CRM con script guiado">
               <span style="display:inline-flex; align-items:center;">${getIcon('phone', { size: 15, color: '#ffffff' })}</span>
               Llamada 1er Contacto (CRM)
             </button>
-            <button class="btn-accept-application" onclick="openAcceptApplicationModal('${c.id}')" title="Aceptar solicitud y formalizar el perfil de candidato">
+            <button class="btn-accept-application" onclick="openAcceptApplicationModal('${jsAttr(c.id)}')" title="Aceptar solicitud y formalizar el perfil de candidato">
               <span style="display:inline-flex; align-items:center;">${getIcon('check', { size: 15, color: '#ffffff' })}</span>
               Aceptar Solicitud
             </button>
-            <button class="btn btn-sm btn-outline" style="border-color:#ef4444; color:#dc2626; font-weight:700; padding:9px 14px; border-radius:12px; background:#ffffff;" onclick="openRejectApplicationModal('${c.id}')" title="Descartar solicitud">
+            <button class="btn btn-sm btn-outline" style="border-color:#ef4444; color:#dc2626; font-weight:700; padding:9px 14px; border-radius:12px; background:#ffffff;" onclick="openRejectApplicationModal('${jsAttr(c.id)}')" title="Descartar solicitud">
               ✕ Descartar
             </button>
           </div>
@@ -5062,9 +5089,9 @@ function renderCandidateProfileHTML(c) {
             ${getCandidateAvatarIllustration(c)}
             <div class="candidate-hero-info">
               <div class="candidate-hero-header-row">
-                <h2 class="candidate-hero-name">${displayName}</h2>
+                <h2 class="candidate-hero-name">${escapeHtml(displayName)}</h2>
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
-                  <button class="candidate-cv-pill-btn" onclick="openCandidateCVModal('${c.id}')" title="Ver Hoja de Vida / Curriculum Vitae">
+                  <button class="candidate-cv-pill-btn" onclick="openCandidateCVModal('${jsAttr(c.id)}')" title="Ver Hoja de Vida / Curriculum Vitae">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                     <span>Ver Hoja de Vida</span>
                   </button>
@@ -5089,7 +5116,7 @@ function renderCandidateProfileHTML(c) {
               <div class="candidate-hero-meta-row">
                 <span class="candidate-hero-meta-item">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                  ${ciudad}, ${pais}
+                  ${escapeHtml(ciudad)}, ${escapeHtml(pais)}
                 </span>
                 <span class="candidate-hero-meta-item">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -5102,16 +5129,16 @@ function renderCandidateProfileHTML(c) {
                   <div class="candidate-hero-pill-label">${t('prof_advisor_in_charge', 'ASESOR ENCARGADO')}</div>
                   <div class="candidate-hero-pill-val" style="display:flex;align-items:center;gap:6px;">
                     <span style="font-weight:700;">${escapeHtml(c.nombre_asesor || 'Sin asignar')}</span>
-                    <button class="btn btn-xs" onclick="openReassignAdvisorModal('${c.id}')" style="padding:2px 8px;font-size:0.7rem;font-weight:700;border-radius:6px;background:#80102015;color:#801020;border:1px solid #80102030;cursor:pointer;" title="Reasignar asesor">${t('prof_advisor_change', 'Cambiar')}</button>
+                    <button class="btn btn-xs" onclick="openReassignAdvisorModal('${jsAttr(c.id)}')" style="padding:2px 8px;font-size:0.7rem;font-weight:700;border-radius:6px;background:#80102015;color:#801020;border:1px solid #80102030;cursor:pointer;" title="Reasignar asesor">${t('prof_advisor_change', 'Cambiar')}</button>
                   </div>
                 </div>
                 <div class="candidate-hero-pill">
                   <div class="candidate-hero-pill-label">${t('prof_lang_label', 'IDIOMA')}</div>
-                  <div class="candidate-hero-pill-val">${idioma}</div>
+                  <div class="candidate-hero-pill-val">${escapeHtml(idioma)}</div>
                 </div>
                 <div class="candidate-hero-pill">
                   <div class="candidate-hero-pill-label">${t('prof_spec_label', 'ESPECIALIDAD')}</div>
-                  <div class="candidate-hero-pill-val">${subespecialidad}</div>
+                  <div class="candidate-hero-pill-val">${escapeHtml(subespecialidad)}</div>
                 </div>
               </div>
             </div>
@@ -5177,11 +5204,11 @@ function renderCandidateProfileHTML(c) {
             <div class="candidate-docs-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
               <div class="candidate-card-header-wine" style="margin-bottom:0;">DOCUMENTACIÓN REQUERIDA</div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <button class="btn btn-outline btn-sm" onclick="openCandidateDossierModal('${c.id}', 'docs')" style="border-radius:10px;font-weight:700;display:inline-flex;align-items:center;gap:6px;color:#801020;border-color:#801020;background:#ffffff;padding:5px 14px;font-size:0.8rem;" title="Abrir expediente completo para ver, validar o eliminar todos los documentos">
+                <button class="btn btn-outline btn-sm" onclick="openCandidateDossierModal('${jsAttr(c.id)}', 'docs')" style="border-radius:10px;font-weight:700;display:inline-flex;align-items:center;gap:6px;color:#801020;border-color:#801020;background:#ffffff;padding:5px 14px;font-size:0.8rem;" title="Abrir expediente completo para ver, validar o eliminar todos los documentos">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                   Ver Toda la Documentación
                 </button>
-                <button class="candidate-upload-link" onclick="openUploadDocModal('${c.id}')">
+                <button class="candidate-upload-link" onclick="openUploadDocModal('${jsAttr(c.id)}')">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                   SUBIR NUEVO
                 </button>
@@ -5191,7 +5218,7 @@ function renderCandidateProfileHTML(c) {
             <div class="candidate-docs-grid">
               ${candidateDocs.map(doc => `
                 <div class="candidate-doc-item ${doc.isPending ? 'pending-validation' : ''} ${doc.isDashed ? 'dashed' : ''}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                  <div class="candidate-doc-left" onclick="openCandidateDocumentViewer('${c.id}', '${doc.id}')" style="cursor:pointer;flex:1;min-width:0;" title="Ver documento">
+                  <div class="candidate-doc-left" onclick="openCandidateDocumentViewer('${jsAttr(c.id)}', '${jsAttr(doc.id)}')" style="cursor:pointer;flex:1;min-width:0;" title="Ver documento">
                     <div class="candidate-doc-icon-wrap">
                       ${doc.icon}
                     </div>
@@ -5203,13 +5230,13 @@ function renderCandidateProfileHTML(c) {
                   <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                     ${doc.badgeLabel ? `
                       <span style="font-size:0.7rem;font-weight:800;padding:3px 8px;border-radius:8px;background:${doc.badgeColor || '#10b981'}15;color:${doc.badgeColor || '#10b981'};">
-                        ${doc.badgeLabel}
+                        ${escapeHtml(doc.badgeLabel)}
                       </span>
                     ` : ''}
-                    <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openCandidateDocumentViewer('${c.id}', '${doc.id}')" style="border-radius:8px;padding:4px 10px;font-size:0.75rem;font-weight:700;" title="Ver documento">
+                    <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openCandidateDocumentViewer('${jsAttr(c.id)}', '${jsAttr(doc.id)}')" style="border-radius:8px;padding:4px 10px;font-size:0.75rem;font-weight:700;" title="Ver documento">
                       Ver
                     </button>
-                    <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openCandidateDossierModal('${c.id}', 'docs')" style="border-radius:8px;padding:4px 8px;font-size:0.75rem;color:#801020;border-color:#fecdd3;" title="Gestionar y cambiar estado">
+                    <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openCandidateDossierModal('${jsAttr(c.id)}', 'docs')" style="border-radius:8px;padding:4px 8px;font-size:0.75rem;color:#801020;border-color:#fecdd3;" title="Gestionar y cambiar estado">
                       ⚙️
                     </button>
                   </div>
@@ -5226,34 +5253,34 @@ function renderCandidateProfileHTML(c) {
             <div class="candidate-actions-title">ACCIONES RÁPIDAS</div>
 
             ${isPendingApplication ? `
-              <button class="candidate-action-btn-item" style="background:rgba(37,99,235,0.3); border:1px solid rgba(147,197,253,0.5);" onclick="openSpeechWidgetForCandidate('${c.id}')" title="Llamada de primer contacto con speech y CRM">
+              <button class="candidate-action-btn-item" style="background:rgba(37,99,235,0.3); border:1px solid rgba(147,197,253,0.5);" onclick="openSpeechWidgetForCandidate('${jsAttr(c.id)}')" title="Llamada de primer contacto con speech y CRM">
                 <span style="display:inline-flex; align-items:center;">${getIcon('phone', { size: 18, color: '#93c5fd' })}</span>
                 <span style="color:#ffffff; font-weight:700;">Llamada 1er Contacto (CRM)</span>
               </button>
-              <button class="candidate-action-btn-item" style="background:rgba(22,163,74,0.3); border:1px solid rgba(134,239,172,0.5);" onclick="openAcceptApplicationModal('${c.id}')" title="Aceptar solicitud y formalizar el perfil de candidato">
+              <button class="candidate-action-btn-item" style="background:rgba(22,163,74,0.3); border:1px solid rgba(134,239,172,0.5);" onclick="openAcceptApplicationModal('${jsAttr(c.id)}')" title="Aceptar solicitud y formalizar el perfil de candidato">
                 <span style="display:inline-flex; align-items:center;">${getIcon('check', { size: 18, color: '#86efac' })}</span>
                 <span style="color:#ffffff; font-weight:700;">Aceptar Solicitud & Crear Perfil</span>
               </button>
             ` : `
-              <button class="candidate-action-btn-item" onclick="openSpeechWidgetForCandidate('${c.id}')" title="Llamar con speech guiado y registro en CRM">
+              <button class="candidate-action-btn-item" onclick="openSpeechWidgetForCandidate('${jsAttr(c.id)}')" title="Llamar con speech guiado y registro en CRM">
                 <span style="display:inline-flex; align-items:center;">${getIcon('phone', { size: 18, color: '#ffffff' })}</span>
                 <span>Llamada CRM / Speech</span>
               </button>
             `}
 
-            <button class="candidate-action-btn-item" onclick="openCandidateChatModal('${c.id}')">
+            <button class="candidate-action-btn-item" onclick="openCandidateChatModal('${jsAttr(c.id)}')">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
               <span>Enviar Mensaje</span>
             </button>
-            <button class="candidate-action-btn-item" onclick="openScheduleInterviewModal('${c.id}')">
+            <button class="candidate-action-btn-item" onclick="openScheduleInterviewModal('${jsAttr(c.id)}')">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
               <span>Agendar Entrevista</span>
             </button>
-            <button class="candidate-action-btn-item" onclick="openCandidateDossierModal('${c.id}')">
+            <button class="candidate-action-btn-item" onclick="openCandidateDossierModal('${jsAttr(c.id)}')">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
               <span>Ver Expediente Completo</span>
             </button>
-            <button class="candidate-action-btn-item" onclick="deleteCandidateConfirm('${c.id}', '${escapeHtml(c.nombre)}')" style="background:rgba(239,68,68,0.15);border-color:rgba(239,68,68,0.3);color:#fca5a5;">
+            <button class="candidate-action-btn-item" onclick="deleteCandidateConfirm('${jsAttr(c.id)}', '${jsAttr(c.nombre)}')" style="background:rgba(239,68,68,0.15);border-color:rgba(239,68,68,0.3);color:#fca5a5;">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
               <span>Eliminar Candidato</span>
             </button>
@@ -5268,19 +5295,19 @@ function renderCandidateProfileHTML(c) {
                   <div class="candidate-history-dot active"></div>
                   <div class="candidate-history-time">APROBADO</div>
                   <div class="candidate-history-desc">Solicitud de aplicación aceptada</div>
-                  <div class="candidate-history-author">Por: ${c.aprobado_por || 'Asesor'}</div>
+                  <div class="candidate-history-author">Por: ${escapeHtml(c.aprobado_por) || 'Asesor'}</div>
                 </div>
               ` : `
                 <div class="candidate-history-event">
                   <div class="candidate-history-dot active" style="background:#f59e0b;"></div>
                   <div class="candidate-history-time">RECIENTE</div>
-                  <div class="candidate-history-desc">Solicitud web recibida (${c.puntaje_elegibilidad || 0} pts)</div>
+                  <div class="candidate-history-desc">Solicitud web recibida (${escapeHtml(c.puntaje_elegibilidad) || 0} pts)</div>
                   <div class="candidate-history-author">Pendiente llamada de 1er contacto</div>
                 </div>
               `}
               <div class="candidate-history-event">
                 <div class="candidate-history-dot"></div>
-                <div class="candidate-history-time">${fechaMiembro.toUpperCase()}</div>
+                <div class="candidate-history-time">${escapeHtml(fechaMiembro.toUpperCase())}</div>
                 <div class="candidate-history-desc">Completó Test de Elegibilidad</div>
               </div>
             </div>
@@ -5289,23 +5316,23 @@ function renderCandidateProfileHTML(c) {
           <!-- Notas Internas -->
           <div class="candidate-standard-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-              <div class="candidate-card-header-wine" style="margin-bottom:0;">NOTAS INTERNAS ${notas.length > 0 ? `(${notas.length})` : ''}</div>
-              <button class="btn btn-outline btn-xs" onclick="openAddCandidateNoteModal('${c.id}')" style="font-size:0.75rem;padding:5px 12px;border-radius:12px;font-weight:700;color:#801020;border-color:#801020;background:#ffffff;">+ Añadir Nota</button>
+              <div class="candidate-card-header-wine" style="margin-bottom:0;">NOTAS INTERNAS ${notas.length > 0 ? escapeHtml(`(${notas.length})`) : ''}</div>
+              <button class="btn btn-outline btn-xs" onclick="openAddCandidateNoteModal('${jsAttr(c.id)}')" style="font-size:0.75rem;padding:5px 12px;border-radius:12px;font-weight:700;color:#801020;border-color:#801020;background:#ffffff;">+ Añadir Nota</button>
             </div>
             ${notas.length > 0 ? `
               <div style="display:flex;flex-direction:column;gap:10px;max-height:260px;overflow-y:auto;padding-right:4px;">
                 ${notas.map(n => `
                   <div class="candidate-notes-quote-box" style="padding:14px;margin:0;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                      <span style="font-size:0.7rem;font-weight:700;color:#801020;background:#fdf2f4;padding:2px 8px;border-radius:6px;">${n.tipo || 'Nota Interna'}</span>
-                      <span style="font-size:0.7rem;color:#94a3b8;">${n.fecha_hora || n.fecha || ''}</span>
+                      <span style="font-size:0.7rem;font-weight:700;color:#801020;background:#fdf2f4;padding:2px 8px;border-radius:6px;">${escapeHtml(n.tipo) || 'Nota Interna'}</span>
+                      <span style="font-size:0.7rem;color:#94a3b8;">${escapeHtml(n.fecha_hora) || escapeHtml(n.fecha) || ''}</span>
                     </div>
                     <p class="candidate-notes-quote-text" style="margin-bottom:8px;font-size:0.85rem;color:#334155;">
-                      "${n.contenido}"
+                      "${escapeHtml(n.contenido)}"
                     </p>
                     <div class="candidate-notes-quote-author">
-                      <div class="candidate-notes-author-circle">${getInitials(n.asesor || n.autor || 'CM')}</div>
-                      <div class="candidate-notes-author-name">${n.asesor || n.autor || 'Asesor'}</div>
+                      <div class="candidate-notes-author-circle">${escapeHtml(getInitials(n.asesor || n.autor || 'CM'))}</div>
+                      <div class="candidate-notes-author-name">${escapeHtml(n.asesor) || escapeHtml(n.autor) || 'Asesor'}</div>
                     </div>
                   </div>
                 `).join('')}
@@ -5313,11 +5340,11 @@ function renderCandidateProfileHTML(c) {
             ` : `
               <div class="candidate-notes-quote-box">
                 <p class="candidate-notes-quote-text">
-                  "${quoteText}"
+                  "${escapeHtml(quoteText)}"
                 </p>
                 <div class="candidate-notes-quote-author">
-                  <div class="candidate-notes-author-circle">${authorInitials}</div>
-                  <div class="candidate-notes-author-name">${authorName}</div>
+                  <div class="candidate-notes-author-circle">${escapeHtml(authorInitials)}</div>
+                  <div class="candidate-notes-author-name">${escapeHtml(authorName)}</div>
                 </div>
               </div>
             `}
@@ -5399,7 +5426,7 @@ function openEditCandidateModal(id) {
         <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding:0 0 16px 0;border-bottom:1px solid #e2e8f0;">
           <div>
             <h3 style="font-family:var(--font-heading);color:var(--wine-800);font-size:1.35rem;margin:0;">Editar Perfil y Formulario de Aplicación</h3>
-            <p style="font-size:0.85rem;color:var(--slate-500);margin:4px 0 0 0;">Candidato Integrado al Programa: <strong style="color:var(--slate-800);">${c.nombre}</strong></p>
+            <p style="font-size:0.85rem;color:var(--slate-500);margin:4px 0 0 0;">Candidato Integrado al Programa: <strong style="color:var(--slate-800);">${escapeHtml(c.nombre)}</strong></p>
           </div>
           <button class="modal-close" onclick="closeModal('modal-edit-candidate-quick')" style="background:none;border:none;font-size:1.3rem;cursor:pointer;">✕</button>
         </div>
@@ -5411,31 +5438,31 @@ function openEditCandidateModal(id) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;">
           <div style="grid-column:span 2;">
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Nombre Completo</label>
-            <input class="form-input" id="edit-cand-nombre" value="${c.nombre || ''}">
+            <input class="form-input" id="edit-cand-nombre" value="${escapeHtml(c.nombre) || ''}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Correo Electrónico</label>
-            <input class="form-input" id="edit-cand-email" value="${c.correo || ''}">
+            <input class="form-input" id="edit-cand-email" value="${escapeHtml(c.correo) || ''}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Teléfono / WhatsApp</label>
-            <input class="form-input" id="edit-cand-tel" value="${c.telefono || ''}">
+            <input class="form-input" id="edit-cand-tel" value="${escapeHtml(c.telefono) || ''}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Ciudad</label>
-            <input class="form-input" id="edit-cand-ciudad" value="${c.ciudad || 'Medellín'}">
+            <input class="form-input" id="edit-cand-ciudad" value="${escapeHtml(c.ciudad) || 'Medellín'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">País</label>
-            <input class="form-input" id="edit-cand-pais" value="${c.pais || 'Colombia'}">
+            <input class="form-input" id="edit-cand-pais" value="${escapeHtml(c.pais) || 'Colombia'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Edad (Años)</label>
-            <input class="form-input" id="edit-cand-edad" type="number" value="${c.edad || '32'}">
+            <input class="form-input" id="edit-cand-edad" type="number" value="${escapeHtml(c.edad) || '32'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Estado Civil / Situación</label>
-            <input class="form-input" id="edit-cand-marital" value="${resp.marital || 'Soltero/a'}">
+            <input class="form-input" id="edit-cand-marital" value="${escapeHtml(resp.marital) || 'Soltero/a'}">
           </div>
         </div>
 
@@ -5446,11 +5473,11 @@ function openEditCandidateModal(id) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;">
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Especialidad / Título</label>
-            <input class="form-input" id="edit-cand-esp" value="${c.especialidad && !c.especialidad.includes('Ver Test') ? c.especialidad : 'Enfermero Profesional'}">
+            <input class="form-input" id="edit-cand-esp" value="${c.especialidad && !c.especialidad.includes('Ver Test') ? escapeHtml(c.especialidad) : 'Enfermero Profesional'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Subespecialidad / Área</label>
-            <input class="form-input" id="edit-cand-subesp" value="${c.subespecialidad || 'Cuidados Intensivos'}">
+            <input class="form-input" id="edit-cand-subesp" value="${escapeHtml(c.subespecialidad) || 'Cuidados Intensivos'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Nivel de Alemán</label>
@@ -5465,13 +5492,13 @@ function openEditCandidateModal(id) {
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Años de Experiencia Clínica</label>
-            <input class="form-input" id="edit-cand-exp-years" type="number" value="${c.anos_exp !== undefined ? c.anos_exp : '4'}">
+            <input class="form-input" id="edit-cand-exp-years" type="number" value="${c.anos_exp !== undefined ? escapeHtml(c.anos_exp) : '4'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Fase del Proceso (Pipeline)</label>
             <select class="form-select" id="edit-cand-fase">
               ${PIPELINE_8_FASES.map((f, i) => `
-                <option value="${f.id}" ${normalizeCandidatePhase(c.estado_proceso) === f.id ? 'selected' : ''}>0${i + 1}. ${f.label}</option>
+                <option value="${escapeHtml(f.id)}" ${normalizeCandidatePhase(c.estado_proceso) === f.id ? 'selected' : ''}>0${i + 1}. ${escapeHtml(f.label)}</option>
               `).join('')}
             </select>
           </div>
@@ -5492,33 +5519,33 @@ function openEditCandidateModal(id) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;background:#f8fafc;padding:18px;border-radius:16px;border:1px solid #e2e8f0;">
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">¿Tiene título o carrera?</label>
-            <input class="form-input" id="edit-app-degree" value="${resp.degree_check || 'Sí, tengo título o carrera'}">
+            <input class="form-input" id="edit-app-degree" value="${escapeHtml(resp.degree_check) || 'Sí, tengo título o carrera'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Sector Declarado</label>
-            <input class="form-input" id="edit-app-sector" value="${resp.sector || 'Salud / Medicina'}">
+            <input class="form-input" id="edit-app-sector" value="${escapeHtml(resp.sector) || 'Salud / Medicina'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Profesión en Aplicación</label>
-            <input class="form-input" id="edit-app-profession" value="${resp.profession || 'Enfermero/a Profesional'}">
+            <input class="form-input" id="edit-app-profession" value="${escapeHtml(resp.profession) || 'Enfermero/a Profesional'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Nivel Educativo Máximo</label>
-            <input class="form-input" id="edit-app-edu-level" value="${resp.education_level || 'Licenciatura'}">
+            <input class="form-input" id="edit-app-edu-level" value="${escapeHtml(resp.education_level) || 'Licenciatura'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Rango de Experiencia</label>
-            <input class="form-input" id="edit-app-experience" value="${resp.experience || '4 Años o más'}">
+            <input class="form-input" id="edit-app-experience" value="${escapeHtml(resp.experience) || '4 Años o más'}">
           </div>
           <div>
             <label class="form-label" style="font-size:0.8rem;font-weight:700;color:var(--slate-700);">Puntaje de Elegibilidad (0-30)</label>
-            <input class="form-input" id="edit-app-score" type="number" value="${c.puntaje_elegibilidad !== undefined ? c.puntaje_elegibilidad : '26'}">
+            <input class="form-input" id="edit-app-score" type="number" value="${c.puntaje_elegibilidad !== undefined ? escapeHtml(c.puntaje_elegibilidad) : '26'}">
           </div>
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px;">
           <button class="btn btn-outline" onclick="closeModal('modal-edit-candidate-quick')">Cancelar</button>
-          <button class="btn btn-primary" onclick="saveCandidateProfileEdit('${c.id}')" style="background:#801020;border-color:#801020;padding:10px 24px;border-radius:12px;font-weight:700;">Guardar Cambios</button>
+          <button class="btn btn-primary" onclick="saveCandidateProfileEdit('${jsAttr(c.id)}')" style="background:#801020;border-color:#801020;padding:10px 24px;border-radius:12px;font-weight:700;">Guardar Cambios</button>
         </div>
       </div>
     </div>
@@ -5622,7 +5649,7 @@ function openAcceptApplicationModal(id) {
             </div>
             <div>
               <h3 style="margin:0; font-family:var(--font-heading); color:#064e3b; font-size:1.3rem;">Aceptar Solicitud & Crear Perfil de Candidato</h3>
-              <p style="margin:3px 0 0 0; font-size:0.85rem; color:#64748b;">Postulante: <strong style="color:#0f172a;">${c.nombre}</strong> (${c.pais})</p>
+              <p style="margin:3px 0 0 0; font-size:0.85rem; color:#64748b;">Postulante: <strong style="color:#0f172a;">${escapeHtml(c.nombre)}</strong> (${escapeHtml(c.pais)})</p>
             </div>
           </div>
           <button class="modal-close" onclick="closeModal('modal-accept-application')" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#94a3b8;">✕</button>
@@ -5633,17 +5660,17 @@ function openAcceptApplicationModal(id) {
             Resumen de la Solicitud Web
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem;">
-            <div><span style="color:#64748b;">Especialidad:</span> <strong style="color:#0f172a;">${currentEspecialidad}</strong></div>
-            <div><span style="color:#64748b;">Nivel Alemán:</span> <strong style="color:#0f172a;">${currentAleman}</strong></div>
-            <div><span style="color:#64748b;">Score del Test:</span> <span class="badge badge-success" style="font-size:0.75rem;">${c.puntaje_elegibilidad || 0} pts</span></div>
-            <div><span style="color:#64748b;">Teléfono:</span> <strong style="color:#0f172a;">${c.telefono || 'Sin registrar'}</strong></div>
+            <div><span style="color:#64748b;">Especialidad:</span> <strong style="color:#0f172a;">${escapeHtml(currentEspecialidad)}</strong></div>
+            <div><span style="color:#64748b;">Nivel Alemán:</span> <strong style="color:#0f172a;">${escapeHtml(currentAleman)}</strong></div>
+            <div><span style="color:#64748b;">Score del Test:</span> <span class="badge badge-success" style="font-size:0.75rem;">${escapeHtml(c.puntaje_elegibilidad) || 0} pts</span></div>
+            <div><span style="color:#64748b;">Teléfono:</span> <strong style="color:#0f172a;">${escapeHtml(c.telefono) || 'Sin registrar'}</strong></div>
           </div>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:20px;">
           <div>
             <label class="form-label" style="font-size:0.8rem; font-weight:700;">Confirmar Especialidad Oficial para el Programa</label>
-            <input class="form-input" id="accept-app-especialidad" value="${currentEspecialidad}">
+            <input class="form-input" id="accept-app-especialidad" value="${escapeHtml(currentEspecialidad)}">
           </div>
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -5662,8 +5689,8 @@ function openAcceptApplicationModal(id) {
               <label class="form-label" style="font-size:0.8rem; font-weight:700;">Asignar Asesor Responsable</label>
               <select class="form-select" id="accept-app-asesor">
                 ${asesores.map(a => `
-                  <option value="${a.id}" ${c.id_asesor === a.id || (State.currentUser && State.currentUser.id === a.id) ? 'selected' : ''}>
-                    ${a.nombre}
+                  <option value="${escapeHtml(a.id)}" ${c.id_asesor === a.id || (State.currentUser && State.currentUser.id === a.id) ? 'selected' : ''}>
+                    ${escapeHtml(a.nombre)}
                   </option>
                 `).join('')}
               </select>
@@ -5682,7 +5709,7 @@ function openAcceptApplicationModal(id) {
 
         <div style="display:flex; justify-content:flex-end; gap:10px;">
           <button class="btn btn-outline" onclick="closeModal('modal-accept-application')">Cancelar</button>
-          <button class="btn btn-primary" onclick="confirmAcceptApplication('${c.id}')" style="background:#059669; border-color:#059669; font-weight:700; padding:10px 22px; border-radius:12px;">
+          <button class="btn btn-primary" onclick="confirmAcceptApplication('${jsAttr(c.id)}')" style="background:#059669; border-color:#059669; font-weight:700; padding:10px 22px; border-radius:12px;">
             ✅ Confirmar y Crear Perfil
           </button>
         </div>
@@ -5844,7 +5871,7 @@ function showCandidateCredentialsSentModal({ candidato, correo, password, asesor
             <div style="font-size:0.85rem;color:#166534;font-weight:700;margin-bottom:10px;">
               ${enviado
                 ? (isNewUser ? '✅ Se envió al candidato un correo con un enlace para crear su contraseña (válido 7 días). También puede entrar con la contraseña provisional:' : '✅ Se envió al candidato un correo avisando de la aprobación. Entra con su cuenta habitual:')
-                : `⚠️ ${motivoTxt} Comparte estos datos con el candidato por otra vía:`}
+                : escapeHtml(`⚠️ ${motivoTxt} Comparte estos datos con el candidato por otra vía:`)}
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#ffffff;padding:12px 16px;border-radius:12px;border:1px solid #dcfce7;font-size:0.825rem;">
               <div>
@@ -5865,7 +5892,7 @@ function showCandidateCredentialsSentModal({ candidato, correo, password, asesor
         </div>
 
         <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 28px;display:flex;justify-content:space-between;align-items:center;">
-          <button class="btn btn-outline" onclick="navigator.clipboard.writeText('Usuario: ${escapeHtml(correo)}\\nContraseña: ${escapeHtml(password)}'); showToast('Copiado', 'Credenciales copiadas al portapapeles', 'info');" style="border-radius:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">
+          <button class="btn btn-outline" onclick="navigator.clipboard.writeText('Usuario: ${jsAttr(correo)}\\nContraseña: ${jsAttr(password)}'); showToast('Copiado', 'Credenciales copiadas al portapapeles', 'info');" style="border-radius:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">
             📋 Copiar Credenciales
           </button>
           <button class="btn btn-primary" onclick="closeModal('modal-credentials-sent')" style="background:#059669;border-color:#059669;border-radius:12px;font-weight:700;padding:8px 22px;">
@@ -5893,7 +5920,7 @@ function openRejectApplicationModal(id) {
           <button class="modal-close" onclick="closeModal('modal-reject-application')" style="background:none; border:none; font-size:1.3rem; cursor:pointer; color:#94a3b8;">✕</button>
         </div>
         <p style="font-size:0.875rem; color:#475569; margin-bottom:16px;">
-          ¿Deseas marcar como descartada la postulación de <strong>${c.nombre}</strong>?
+          ¿Deseas marcar como descartada la postulación de <strong>${escapeHtml(c.nombre)}</strong>?
         </p>
         <div style="margin-bottom:18px;">
           <label class="form-label" style="font-size:0.8rem; font-weight:700;">Motivo de Descarte</label>
@@ -5908,7 +5935,7 @@ function openRejectApplicationModal(id) {
         </div>
         <div style="display:flex; justify-content:flex-end; gap:10px;">
           <button class="btn btn-outline" onclick="closeModal('modal-reject-application')">Cancelar</button>
-          <button class="btn btn-primary" onclick="confirmRejectApplication('${c.id}')" style="background:#dc2626; border-color:#dc2626; font-weight:700; border-radius:12px;">
+          <button class="btn btn-primary" onclick="confirmRejectApplication('${jsAttr(c.id)}')" style="background:#dc2626; border-color:#dc2626; font-weight:700; border-radius:12px;">
             ✕ Confirmar Descarte
           </button>
         </div>
@@ -5981,7 +6008,7 @@ function openAdvanceProgramPhaseModal(candId) {
           </div>
           <button type="button" onclick="closeModal('modal-advance-phase')" style="background:transparent; border:none; color:#ffffff; font-size:1.4rem; cursor:pointer;">✕</button>
         </div>
-        <form onsubmit="confirmAdvanceProgramPhase(event, '${c.id}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:14px;">
+        <form onsubmit="confirmAdvanceProgramPhase(event, '${jsAttr(c.id)}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:14px;">
           <div>
             <label class="form-label" style="font-weight:700;">Selecciona la Fase Oficial:</label>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:6px;">
@@ -5989,8 +6016,8 @@ function openAdvanceProgramPhaseModal(candId) {
                 <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 14px; border:1px solid ${currentFase === p.num ? '#801020' : '#e2e8f0'}; background:${currentFase === p.num ? '#fdf2f4' : '#ffffff'}; border-radius:12px; cursor:pointer;">
                   <input type="radio" name="phase_num" value="${p.num}" data-label="${escapeHtml(p.label)}" ${currentFase === p.num ? 'checked' : ''} style="margin-top:3px;" />
                   <div>
-                    <strong style="color:#0f172a; font-size:0.88rem;">Fase ${p.num} · ${p.label}</strong>
-                    <div style="font-size:0.75rem; color:#64748b;">${p.desc}</div>
+                    <strong style="color:#0f172a; font-size:0.88rem;">Fase ${p.num} · ${escapeHtml(p.label)}</strong>
+                    <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(p.desc)}</div>
                   </div>
                 </label>
               `).join('')}
@@ -6041,14 +6068,14 @@ function openAssignCompanyModal(candId) {
           </div>
           <button type="button" onclick="closeModal('modal-assign-company')" style="background:transparent; border:none; color:#ffffff; font-size:1.4rem; cursor:pointer;">✕</button>
         </div>
-        <form onsubmit="confirmAssignCompanySubmit(event, '${c.id}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:16px;">
+        <form onsubmit="confirmAssignCompanySubmit(event, '${jsAttr(c.id)}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:16px;">
           <div>
             <label class="form-label" style="font-weight:700;">Puesto / Vacante Hospitalaria Requerida:</label>
             <select id="assign-vacante-select" class="form-input" style="border-radius:10px; width:100%;" onchange="onAssignVacanteChanged(this.value)">
               <option value="">-- Seleccionar puesto vacante de la cartera oficial --</option>
               ${vacantes.map(v => `
-                <option value="${v.id}" data-emp="${escapeHtml(v.empresa || '')}" data-empid="${v.id_empresa || ''}" data-tit="${escapeHtml(v.titulo_es || v.titulo)}" ${c.id_vacante_asignada === v.id ? 'selected' : ''}>
-                  ${escapeHtml(v.titulo_es || v.titulo)} — ${escapeHtml(v.empresa || 'Clínica')} (${v.vacantes} plazas)
+                <option value="${escapeHtml(v.id)}" data-emp="${escapeHtml(v.empresa || '')}" data-empid="${escapeHtml(v.id_empresa) || ''}" data-tit="${escapeHtml(v.titulo_es || v.titulo)}" ${c.id_vacante_asignada === v.id ? 'selected' : ''}>
+                  ${escapeHtml(v.titulo_es || v.titulo)} — ${escapeHtml(v.empresa || 'Clínica')} (${escapeHtml(v.vacantes)} plazas)
                 </option>
               `).join('')}
             </select>
@@ -6056,7 +6083,7 @@ function openAssignCompanyModal(candId) {
           <div>
             <label class="form-label" style="font-weight:700;">Hospital / Empresa Contratante Asignada:</label>
             <input type="text" id="assign-empresa-nombre" class="form-input" style="border-radius:10px; width:100%;" value="${escapeHtml(c.empresa_asignada_nombre || c.empresa || '')}" placeholder="Nombre del hospital empleador..." required />
-            <input type="hidden" id="assign-empresa-id" value="${c.id_empresa_asignada || ''}" />
+            <input type="hidden" id="assign-empresa-id" value="${escapeHtml(c.id_empresa_asignada) || ''}" />
             <input type="hidden" id="assign-vacante-titulo" value="${escapeHtml(c.vacante_asignada_titulo || '')}" />
           </div>
           <div style="padding:12px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; font-size:0.82rem; color:#166534; line-height:1.45;">
@@ -6129,23 +6156,23 @@ function openUpdateGermanProgressModal(candId) {
           </div>
           <button type="button" onclick="closeModal('modal-update-german')" style="background:transparent; border:none; color:#ffffff; font-size:1.4rem; cursor:pointer;">✕</button>
         </div>
-        <form onsubmit="confirmUpdateGermanSubmit(event, '${c.id}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:14px;">
+        <form onsubmit="confirmUpdateGermanSubmit(event, '${jsAttr(c.id)}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:14px;">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
               <label class="form-label" style="font-weight:700;">Nivel de Alemán:</label>
               <select id="german-prog-nivel" class="form-input" style="border-radius:10px; width:100%;">
-                ${['A1', 'A2', 'B1', 'B2', 'C1'].map(n => `<option value="${n}" ${c.nivel_aleman === n ? 'selected' : ''}>Nivel ${n}</option>`).join('')}
+                ${['A1', 'A2', 'B1', 'B2', 'C1'].map(n => `<option value="${escapeHtml(n)}" ${c.nivel_aleman === n ? 'selected' : ''}>Nivel ${escapeHtml(n)}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="form-label" style="font-weight:700;">% Asistencia a Clases:</label>
-              <input type="number" id="german-prog-pct" class="form-input" min="0" max="100" value="${asis.asistencia_pct || 90}" style="border-radius:10px; width:100%;" required />
+              <input type="number" id="german-prog-pct" class="form-input" min="0" max="100" value="${escapeHtml(asis.asistencia_pct) || 90}" style="border-radius:10px; width:100%;" required />
             </div>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
               <label class="form-label" style="font-weight:700;">Horas Cursadas:</label>
-              <input type="number" id="german-prog-horas" class="form-input" min="0" value="${asis.horas || 120}" style="border-radius:10px; width:100%;" required />
+              <input type="number" id="german-prog-horas" class="form-input" min="0" value="${escapeHtml(asis.horas) || 120}" style="border-radius:10px; width:100%;" required />
             </div>
             <div>
               <label class="form-label" style="font-weight:700;">Profesor(a) Encargado(a):</label>
@@ -6203,7 +6230,7 @@ function openAddCandidateNoteModal(id) {
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
           <div>
             <h3 style="font-family:var(--font-heading);color:var(--wine-800);font-size:1.3rem;margin:0;">Añadir Nota Interna</h3>
-            <p style="font-size:0.875rem;color:var(--slate-500);margin:4px 0 0 0;">Candidato: <strong style="color:var(--slate-800);">${c.nombre}</strong></p>
+            <p style="font-size:0.875rem;color:var(--slate-500);margin:4px 0 0 0;">Candidato: <strong style="color:var(--slate-800);">${escapeHtml(c.nombre)}</strong></p>
           </div>
           <button onclick="closeModal('modal-add-candidate-note-dialog')" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--slate-400);">✕</button>
         </div>
@@ -6227,7 +6254,7 @@ function openAddCandidateNoteModal(id) {
 
         <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:22px;">
           <button class="btn btn-outline" onclick="closeModal('modal-add-candidate-note-dialog')">Cancelar</button>
-          <button class="btn btn-primary" onclick="saveCandidateNoteFromModal('${c.id}')" style="background:#801020;border-color:#801020;padding:10px 20px;border-radius:12px;">Guardar Nota</button>
+          <button class="btn btn-primary" onclick="saveCandidateNoteFromModal('${jsAttr(c.id)}')" style="background:#801020;border-color:#801020;padding:10px 20px;border-radius:12px;">Guardar Nota</button>
         </div>
       </div>
     </div>
@@ -6286,10 +6313,10 @@ function openCandidateChatModal(id) {
         <div style="background:#801020;color:#ffffff;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;">
           <div style="display:flex;align-items:center;gap:14px;">
             <div style="width:42px;height:42px;border-radius:50%;background:#ffffff;color:#801020;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem;">
-              ${initials}
+              ${escapeHtml(initials)}
             </div>
             <div>
-              <div style="font-weight:700;font-size:1.05rem;line-height:1.2;">${c.nombre}</div>
+              <div style="font-weight:700;font-size:1.05rem;line-height:1.2;">${escapeHtml(c.nombre)}</div>
               <div style="font-size:0.75rem;opacity:0.9;display:flex;align-items:center;gap:6px;margin-top:2px;">
                 <span style="width:8px;height:8px;background:#10b981;border-radius:50%;display:inline-block;"></span>
                 Canal Directo Asesoría · WhatsApp & Portal
@@ -6314,8 +6341,8 @@ function openCandidateChatModal(id) {
 
           <!-- Mensaje del asesor -->
           <div class="chat-msg-bubble advisor">
-            <div>¡Hola ${c.nombre.split(' ')[0]}! Estamos revisando tu expediente de ${c.especialidad && !c.especialidad.includes('Ver Test') ? c.especialidad : 'salud'}. Mantén tu preparación al día.</div>
-            <div class="chat-msg-time" style="color:rgba(255,255,255,0.8);">Hoy 09:15 AM · Por ${currentUserName}</div>
+            <div>¡Hola ${escapeHtml(c.nombre.split(' ')[0])}! Estamos revisando tu expediente de ${c.especialidad && !c.especialidad.includes('Ver Test') ? escapeHtml(c.especialidad) : 'salud'}. Mantén tu preparación al día.</div>
+            <div class="chat-msg-time" style="color:rgba(255,255,255,0.8);">Hoy 09:15 AM · Por ${escapeHtml(currentUserName)}</div>
           </div>
         </div>
 
@@ -6328,8 +6355,8 @@ function openCandidateChatModal(id) {
 
         <!-- Input Bar -->
         <div style="padding:16px;background:#ffffff;border-top:1px solid #e2e8f0;display:flex;gap:10px;align-items:center;">
-          <input type="text" id="chat-input-text" placeholder="Escribe un mensaje para ${c.nombre}..." class="form-input" style="flex:1;border-radius:12px;font-size:0.9rem;" onkeydown="if(event.key==='Enter') sendCandidateChatMessage('${c.id}')">
-          <button class="btn btn-primary" onclick="sendCandidateChatMessage('${c.id}')" style="background:#801020;border-color:#801020;border-radius:12px;padding:10px 18px;display:flex;align-items:center;gap:6px;">
+          <input type="text" id="chat-input-text" placeholder="Escribe un mensaje para ${escapeHtml(c.nombre)}..." class="form-input" style="flex:1;border-radius:12px;font-size:0.9rem;" onkeydown="if(event.key==='Enter') sendCandidateChatMessage('${jsAttr(c.id)}')">
+          <button class="btn btn-primary" onclick="sendCandidateChatMessage('${jsAttr(c.id)}')" style="background:#801020;border-color:#801020;border-radius:12px;padding:10px 18px;display:flex;align-items:center;gap:6px;">
             <span>Enviar</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
           </button>
@@ -6369,8 +6396,8 @@ function sendCandidateChatMessage(id) {
     const bubble = document.createElement('div');
     bubble.className = 'chat-msg-bubble advisor';
     bubble.innerHTML = `
-      <div>${txt}</div>
-      <div class="chat-msg-time" style="color:rgba(255,255,255,0.8);">${now} · Por ${currentUserName}</div>
+      <div>${escapeHtml(txt)}</div>
+      <div class="chat-msg-time" style="color:rgba(255,255,255,0.8);">${now} · Por ${escapeHtml(currentUserName)}</div>
     `;
     stream.appendChild(bubble);
     stream.scrollTop = stream.scrollHeight;
@@ -6409,7 +6436,7 @@ function openScheduleInterviewModal(id) {
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
           <div>
             <h3 style="font-family:var(--font-heading);color:var(--wine-800);font-size:1.3rem;margin:0;">Agendar Entrevista</h3>
-            <p style="font-size:0.875rem;color:var(--slate-500);margin:4px 0 0 0;">Candidato: <strong style="color:var(--slate-800);">${c.nombre}</strong></p>
+            <p style="font-size:0.875rem;color:var(--slate-500);margin:4px 0 0 0;">Candidato: <strong style="color:var(--slate-800);">${escapeHtml(c.nombre)}</strong></p>
           </div>
           <button onclick="closeModal('modal-schedule-interview-dialog')" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--slate-400);">✕</button>
         </div>
@@ -6453,7 +6480,7 @@ function openScheduleInterviewModal(id) {
 
         <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:22px;">
           <button class="btn btn-outline" onclick="closeModal('modal-schedule-interview-dialog')">Cancelar</button>
-          <button class="btn btn-primary" onclick="saveScheduledInterview('${c.id}')" style="background:#801020;border-color:#801020;padding:10px 22px;border-radius:12px;">Confirmar y Agendar</button>
+          <button class="btn btn-primary" onclick="saveScheduledInterview('${jsAttr(c.id)}')" style="background:#801020;border-color:#801020;padding:10px 22px;border-radius:12px;">Confirmar y Agendar</button>
         </div>
       </div>
     </div>
@@ -6525,16 +6552,16 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
         <div style="background:#801020;color:#ffffff;padding:20px 28px;display:flex;align-items:center;justify-content:space-between;">
           <div style="display:flex;align-items:center;gap:16px;">
             <div style="width:48px;height:48px;border-radius:16px;background:#ffffff;color:#801020;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.3rem;">
-              ${initials}
+              ${escapeHtml(initials)}
             </div>
             <div>
-              <div style="font-weight:800;font-size:1.3rem;line-height:1.2;font-family:var(--font-heading);">${c.nombre}</div>
+              <div style="font-weight:800;font-size:1.3rem;line-height:1.2;font-family:var(--font-heading);">${escapeHtml(c.nombre)}</div>
               <div style="font-size:0.8rem;opacity:0.9;display:flex;align-items:center;gap:10px;margin-top:3px;flex-wrap:wrap;">
-                <span>${especialidad} · ${subesp}</span>
+                <span>${escapeHtml(especialidad)} · ${escapeHtml(subesp)}</span>
                 <span>•</span>
-                <span>${ciudad}, ${pais}</span>
+                <span>${escapeHtml(ciudad)}, ${escapeHtml(pais)}</span>
                 <span>•</span>
-                <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:10px;">ID: ${c.id.slice(0,8)}</span>
+                <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:10px;">ID: ${escapeHtml(c.id.slice(0,8))}</span>
                 <span>•</span>
                 <span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:10px;">👤 Asesor: <strong>${escapeHtml(c.nombre_asesor || 'Sin asignar')}</strong></span>
               </div>
@@ -6572,11 +6599,11 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <!-- Botones Switch: Ver Plantilla / Crear / Modificar -->
                 <div style="display:inline-flex;background:#e2e8f0;padding:4px;border-radius:12px;gap:4px;">
-                  <button type="button" id="btn-dossier-mode-preview" onclick="switchDossierCVMode('${c.id}', 'preview')" style="border-radius:9px;padding:7px 16px;font-weight:700;font-size:0.82rem;background:#801020;color:#ffffff;border:none;cursor:pointer;transition:all 0.2s ease;display:flex;align-items:center;gap:6px;">
+                  <button type="button" id="btn-dossier-mode-preview" onclick="switchDossierCVMode('${jsAttr(c.id)}', 'preview')" style="border-radius:9px;padding:7px 16px;font-weight:700;font-size:0.82rem;background:#801020;color:#ffffff;border:none;cursor:pointer;transition:all 0.2s ease;display:flex;align-items:center;gap:6px;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     Ver Plantilla Oficial
                   </button>
-                  <button type="button" id="btn-dossier-mode-edit" onclick="switchDossierCVMode('${c.id}', 'edit')" style="border-radius:9px;padding:7px 16px;font-weight:700;font-size:0.82rem;background:transparent;color:#475569;border:none;cursor:pointer;transition:all 0.2s ease;display:flex;align-items:center;gap:6px;">
+                  <button type="button" id="btn-dossier-mode-edit" onclick="switchDossierCVMode('${jsAttr(c.id)}', 'edit')" style="border-radius:9px;padding:7px 16px;font-weight:700;font-size:0.82rem;background:transparent;color:#475569;border:none;cursor:pointer;transition:all 0.2s ease;display:flex;align-items:center;gap:6px;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                     Crear / Modificar
                   </button>
@@ -6586,7 +6613,7 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                   Imprimir / PDF
                 </button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-candidate-dossier-dialog');openCVForCandidate('${c.id}')" title="Abrir en Gestor Avanzado" style="border-radius:12px;font-weight:700;display:flex;align-items:center;gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-candidate-dossier-dialog');openCVForCandidate('${jsAttr(c.id)}')" title="Abrir en Gestor Avanzado" style="border-radius:12px;font-weight:700;display:flex;align-items:center;gap:6px;">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                   Gestor Avanzado
                 </button>
@@ -6613,7 +6640,7 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
                 <div style="font-size:1.15rem;font-weight:800;color:#1e293b;">Expediente de Documentación Oficial</div>
                 <div style="font-size:0.85rem;color:#64748b;margin-top:2px;">Checklist regulatorio para el trámite de homologación y visado de trabajo en Alemania</div>
               </div>
-              <button class="btn btn-primary btn-sm" onclick="openUploadDocModal('${c.id}')" style="background:#801020;border-color:#801020;border-radius:12px;display:flex;align-items:center;gap:6px;">
+              <button class="btn btn-primary btn-sm" onclick="openUploadDocModal('${jsAttr(c.id)}')" style="background:#801020;border-color:#801020;border-radius:12px;display:flex;align-items:center;gap:6px;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
                 Subir Documento
               </button>
@@ -6630,7 +6657,7 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
                       </div>
                       <div style="font-weight:700;color:#1e293b;font-size:0.95rem;">No hay documentos en el expediente</div>
                       <div style="font-size:0.8rem;color:#64748b;margin-top:4px;margin-bottom:14px;">Todos los documentos han sido retirados o aún no se han adjuntado.</div>
-                      <button class="btn btn-primary btn-xs" onclick="openUploadDocModal('${c.id}')" style="background:#801020;border-color:#801020;border-radius:10px;">Subir Primer Documento</button>
+                      <button class="btn btn-primary btn-xs" onclick="openUploadDocModal('${jsAttr(c.id)}')" style="background:#801020;border-color:#801020;border-radius:10px;">Subir Primer Documento</button>
                     </div>
                   `;
                 }
@@ -6648,7 +6675,7 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
                     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                       <div style="display:flex;align-items:center;gap:6px;">
                         <span style="font-size:0.75rem;font-weight:700;color:#64748b;">Estatus:</span>
-                        <select class="doc-status-select" onchange="cambiarEstadoDocumentoCandidato('${c.id}', '${doc.id}', this.value)" style="padding:4px 8px;font-size:0.75rem;font-weight:700;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:${doc.badgeColor || '#10b981'};cursor:pointer;">
+                        <select class="doc-status-select" onchange="cambiarEstadoDocumentoCandidato('${jsAttr(c.id)}', '${jsAttr(doc.id)}', this.value)" style="padding:4px 8px;font-size:0.75rem;font-weight:700;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:${doc.badgeColor || '#10b981'};cursor:pointer;">
                           <option value="Validado" ${doc.badgeLabel === 'VALIDADO' || doc.estado === 'Validado' || doc.estado === 'Aprobado' ? 'selected' : ''}>✅ Validado</option>
                           <option value="Certificado" ${doc.badgeLabel === 'CERTIFICADO' || doc.badgeLabel === 'HOMOLOGADO' || doc.estado === 'Certificado' ? 'selected' : ''}>📜 Certificado</option>
                           <option value="En Revisión" ${doc.badgeLabel === 'EN REVISIÓN' || doc.estado === 'En Revisión' ? 'selected' : ''}>🔄 En Revisión</option>
@@ -6657,11 +6684,11 @@ function openCandidateDossierModal(id, initialTab = 'cv') {
                           <option value="Pendiente" ${doc.badgeLabel === 'PENDIENTE' || doc.estado === 'Pendiente' ? 'selected' : ''}>⚪ Pendiente</option>
                         </select>
                       </div>
-                      <button class="btn btn-outline btn-xs" onclick="openCandidateDocumentViewer('${c.id}', '${doc.id}')" style="border-radius:10px;padding:6px 14px;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
+                      <button class="btn btn-outline btn-xs" onclick="openCandidateDocumentViewer('${jsAttr(c.id)}', '${jsAttr(doc.id)}')" style="border-radius:10px;padding:6px 14px;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         Ver
                       </button>
-                      <button class="btn btn-outline btn-xs" onclick="eliminarDocumentoCandidato('${c.id}', '${doc.id}', '${escapeHtml(doc.nombre)}')" title="Quitar este documento del expediente" style="border-radius:10px;padding:6px 12px;font-weight:600;color:#dc2626;border-color:#fecdd3;background:#fff5f5;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                      <button class="btn btn-outline btn-xs" onclick="eliminarDocumentoCandidato('${jsAttr(c.id)}', '${jsAttr(doc.id)}', '${jsAttr(doc.nombre)}')" title="Quitar este documento del expediente" style="border-radius:10px;padding:6px 12px;font-weight:600;color:#dc2626;border-color:#fecdd3;background:#fff5f5;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                         Eliminar
                       </button>
@@ -6770,25 +6797,25 @@ function openCandidateDetailModalLegacy(id) {
   $('modal-cand-title').textContent = `🩺 ${c.nombre}`;
   $('modal-cand-body').innerHTML = `
     <div style="display:flex;gap:16px;margin-bottom:20px;">
-      <div class="avatar avatar-lg" style="background:${getAvatarColor(c.nombre)};flex-shrink:0;">${getInitials(c.nombre)}</div>
+      <div class="avatar avatar-lg" style="background:${getAvatarColor(c.nombre)};flex-shrink:0;">${escapeHtml(getInitials(c.nombre))}</div>
       <div>
-        <div style="font-size:1.0625rem;font-weight:700;color:var(--slate-900);">${c.nombre}</div>
-        <div style="font-size:.875rem;color:var(--slate-600);">${c.especialidad} · ${c.pais} ${countryFlag(c.pais)}${c.edad ? ` · ${c.edad} años` : ''}</div>
-        ${c.correo ? `<div style="font-size:.875rem;color:var(--slate-500);margin-top:2px;">📧 ${c.correo}</div>` : ''}
-        ${c.telefono ? `<div style="font-size:.875rem;color:var(--slate-500);margin-top:2px;">📱 ${c.telefono}</div>` : ''}
+        <div style="font-size:1.0625rem;font-weight:700;color:var(--slate-900);">${escapeHtml(c.nombre)}</div>
+        <div style="font-size:.875rem;color:var(--slate-600);">${escapeHtml(c.especialidad)} · ${escapeHtml(c.pais)} ${countryFlag(c.pais)}${c.edad ? escapeHtml(` · ${c.edad} años`) : ''}</div>
+        ${c.correo ? `<div style="font-size:.875rem;color:var(--slate-500);margin-top:2px;">📧 ${escapeHtml(c.correo)}</div>` : ''}
+        ${c.telefono ? `<div style="font-size:.875rem;color:var(--slate-500);margin-top:2px;">📱 ${escapeHtml(c.telefono)}</div>` : ''}
         <div style="display:flex;gap:8px;margin-top:8px;">
-          <span class="badge badge-info">${c.nivel_aleman}</span>
-          <span class="badge badge-warning">${c.estado_proceso}</span>
-          <span class="badge ${c.estado_homologacion==='Aprobado'?'badge-success':'badge-warning'}">${c.estado_homologacion}</span>
-          ${c.puntaje_elegibilidad !== undefined ? `<span class="badge badge-gold" title="Puntaje de Elegibilidad">Puntaje: ${c.puntaje_elegibilidad}</span>` : ''}
+          <span class="badge badge-info">${escapeHtml(c.nivel_aleman)}</span>
+          <span class="badge badge-warning">${escapeHtml(c.estado_proceso)}</span>
+          <span class="badge ${c.estado_homologacion==='Aprobado'?'badge-success':'badge-warning'}">${escapeHtml(c.estado_homologacion)}</span>
+          ${c.puntaje_elegibilidad !== undefined ? `<span class="badge badge-gold" title="Puntaje de Elegibilidad">Puntaje: ${escapeHtml(c.puntaje_elegibilidad)}</span>` : ''}
         </div>
       </div>
     </div>
     <div style="margin-bottom:18px;display:flex;gap:10px;">
-      <button class="btn btn-primary btn-sm" style="flex:1;justify-content:center;" onclick="closeModal('modal-candidato');openCVForCandidate('${id}')">
+      <button class="btn btn-primary btn-sm" style="flex:1;justify-content:center;" onclick="closeModal('modal-candidato');openCVForCandidate('${jsAttr(id)}')">
         📄 Ver / Editar Hoja de Vida (Plantilla Oficial JN)
       </button>
-      <button class="btn btn-danger btn-sm" onclick="deleteCandidateProfile('${id}')" style="justify-content:center;" title="Eliminar Candidato">
+      <button class="btn btn-danger btn-sm" onclick="deleteCandidateProfile('${jsAttr(id)}')" style="justify-content:center;" title="Eliminar Candidato">
         <span style="display:flex; align-items:center;">${getIcon('trash')}</span>
       </button>
     </div>
@@ -6798,7 +6825,7 @@ function openCandidateDetailModalLegacy(id) {
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
         <span style="font-size:0.8125rem;font-weight:700;color:var(--slate-700);letter-spacing:0.04em;text-transform:uppercase;">🎯 Asesor de Seguimiento:</span>
         <span class="badge ${c.id_asesor ? 'badge-info' : 'badge-warning'}">
-          ${c.id_asesor ? `👤 ${c.nombre_asesor || 'Asignado'}` : '⚠️ Pendiente de Asignar'}
+          ${c.id_asesor ? escapeHtml(`👤 ${c.nombre_asesor || 'Asignado'}`) : '⚠️ Pendiente de Asignar'}
         </span>
       </div>
       ${(State.activeRole === 'Super Asesor' || State.activeRole === 'Admin') ? `
@@ -6806,16 +6833,16 @@ function openCandidateDetailModalLegacy(id) {
         <select class="form-select form-select-sm" id="modal-sel-asesor-${id}" style="flex:1;">
           <option value="">-- Sin Asignar / Desasignar --</option>
           ${DB.getAsesores().filter(u => (u.roles || []).includes('Asesor')).map(a => `
-            <option value="${a.id}" ${c.id_asesor === a.id ? 'selected' : ''}>
-              ${a.nombre} (${DB.getCandidatos().filter(x => x.id_asesor === a.id).length} asignados)
+            <option value="${escapeHtml(a.id)}" ${c.id_asesor === a.id ? 'selected' : ''}>
+              ${escapeHtml(a.nombre)} (${DB.getCandidatos().filter(x => x.id_asesor === a.id).length} asignados)
             </option>
           `).join('')}
         </select>
-        <button class="btn btn-primary btn-sm" onclick="cambiarAsesorCandidato('${id}')">Designar Asesor</button>
+        <button class="btn btn-primary btn-sm" onclick="cambiarAsesorCandidato('${jsAttr(id)}')">Designar Asesor</button>
       </div>
       ` : `
       <div style="font-size:0.85rem;color:var(--slate-600);">
-        ${c.id_asesor ? `Asignado a: <strong>${c.nombre_asesor || 'Asesor'}</strong>` : 'El Super Asesor aún no ha asignado un asesor a este candidato.'}
+        ${c.id_asesor ? `Asignado a: <strong>${escapeHtml(c.nombre_asesor) || 'Asesor'}</strong>` : 'El Super Asesor aún no ha asignado un asesor a este candidato.'}
       </div>
       `}
     </div>
@@ -6824,8 +6851,8 @@ function openCandidateDetailModalLegacy(id) {
       <div style="flex:1;font-size:0.875rem;color:var(--slate-700);display:flex;align-items:center;">
         <strong>Acción requerida:</strong> Evaluar candidato
       </div>
-      <button class="btn btn-success btn-sm" onclick="acceptCandidate('${id}')">Aceptar</button>
-      <button class="btn btn-danger btn-sm" onclick="rejectCandidate('${id}')">Rechazar</button>
+      <button class="btn btn-success btn-sm" onclick="acceptCandidate('${jsAttr(id)}')">Aceptar</button>
+      <button class="btn btn-danger btn-sm" onclick="rejectCandidate('${jsAttr(id)}')">Rechazar</button>
     </div>
     ` : ''}
     ${c.respuestas_elegibilidad ? `
@@ -6894,7 +6921,7 @@ function openCandidateDetailModalLegacy(id) {
               }
             }
             
-            return `<div><strong style="color:var(--slate-600);">${label}:</strong> <span style="color:var(--slate-900);">${val}</span></div>`;
+            return `<div><strong style="color:var(--slate-600);">${escapeHtml(label)}:</strong> <span style="color:var(--slate-900);">${escapeHtml(val)}</span></div>`;
           }).join('')}
         </div>
       </div>
@@ -6903,14 +6930,14 @@ function openCandidateDetailModalLegacy(id) {
     
     <!-- GUÍA DE FASE -->
     <div style="margin-bottom:20px;">
-      <div style="font-size:.8125rem;font-weight:700;color:var(--slate-700);margin-bottom:10px;letter-spacing:.04em;text-transform:uppercase;">📌 Guía de la Fase: ${c.estado_proceso}</div>
+      <div style="font-size:.8125rem;font-weight:700;color:var(--slate-700);margin-bottom:10px;letter-spacing:.04em;text-transform:uppercase;">📌 Guía de la Fase: ${escapeHtml(c.estado_proceso)}</div>
       <div style="background:var(--slate-50);border:1px solid var(--slate-200);border-radius:var(--radius-md);padding:12px;">
         ${(PHASE_GUIDES[c.estado_proceso] || []).map((tarea, index) => {
           const checklists = c.fase_checklists || {};
           const isChecked = checklists[c.estado_proceso] && checklists[c.estado_proceso][index] ? true : false;
           return `
             <div style="display:flex; align-items:center; gap:10px; padding:6px 0;">
-              <input type="checkbox" style="width:16px; height:16px; cursor:pointer;" ${isChecked ? 'checked' : ''} onchange="togglePhaseChecklist('${id}', '${c.estado_proceso}', ${index})">
+              <input type="checkbox" style="width:16px; height:16px; cursor:pointer;" ${isChecked ? 'checked' : ''} onchange="togglePhaseChecklist('${jsAttr(id)}', '${jsAttr(c.estado_proceso)}', ${jsAttr(index)})">
               <span style="font-size:0.875rem; color:${isChecked ? 'var(--slate-400)' : 'var(--slate-700)'}; text-decoration:${isChecked ? 'line-through' : 'none'};">${tarea}</span>
             </div>
           `;
@@ -6924,15 +6951,15 @@ function openCandidateDetailModalLegacy(id) {
         <div style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--slate-200);border-radius:var(--radius-md);margin-bottom:8px;background:var(--slate-50);">
           <span style="font-size:1.25rem;">📄</span>
           <div style="flex:1;">
-            <div style="font-size:.875rem;font-weight:600;color:var(--slate-900);">${d.nombre}</div>
-            <div style="font-size:.75rem;color:var(--slate-500);">${d.categoria} · ${d.fecha||'Pendiente subida'}</div>
-            ${d.comentario ? `<div style="font-size:.75rem;color:var(--danger);margin-top:4px;">💬 ${d.comentario}</div>` : ''}
+            <div style="font-size:.875rem;font-weight:600;color:var(--slate-900);">${escapeHtml(d.nombre)}</div>
+            <div style="font-size:.75rem;color:var(--slate-500);">${escapeHtml(d.categoria)} · ${escapeHtml(d.fecha)||'Pendiente subida'}</div>
+            ${d.comentario ? `<div style="font-size:.75rem;color:var(--danger);margin-top:4px;">💬 ${escapeHtml(d.comentario)}</div>` : ''}
           </div>
-          <span class="badge ${d.estado==='Aprobado'?'badge-success':d.estado==='Rechazado'?'badge-danger':d.estado==='En Revisión'?'badge-warning':'badge-slate'}">${d.estado}</span>
+          <span class="badge ${d.estado==='Aprobado'?'badge-success':d.estado==='Rechazado'?'badge-danger':d.estado==='En Revisión'?'badge-warning':'badge-slate'}">${escapeHtml(d.estado)}</span>
           ${d.estado==='En Revisión'||d.estado==='Pendiente' ? `
             <div style="display:flex;gap:4px;">
-              <button class="btn btn-success btn-sm" onclick="reviewDoc('${d.id}','Aprobado')">✓</button>
-              <button class="btn btn-danger btn-sm" onclick="showRejectModal('${d.id}')">✗</button>
+              <button class="btn btn-success btn-sm" onclick="reviewDoc('${jsAttr(d.id)}','Aprobado')">✓</button>
+              <button class="btn btn-danger btn-sm" onclick="showRejectModal('${jsAttr(d.id)}')">✗</button>
             </div>
           ` : ''}
         </div>
@@ -6945,15 +6972,15 @@ function openCandidateDetailModalLegacy(id) {
         <select class="form-select" id="quick-note-tipo" style="width:140px;">
           <option>Llamada</option><option>Email</option><option>Nota Interna</option><option>Hito</option>
         </select>
-        <button class="btn btn-primary btn-sm" onclick="addQuickNote('${id}')">Guardar</button>
+        <button class="btn btn-primary btn-sm" onclick="addQuickNote('${jsAttr(id)}')">Guardar</button>
       </div>
       ${notas.map(n => `
         <div style="padding:10px;background:var(--slate-50);border-radius:var(--radius-md);border-left:3px solid var(--gold-500);margin-bottom:8px;">
           <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-            <span style="font-size:.75rem;font-weight:700;color:var(--gold-600);">${n.tipo}</span>
-            <span style="font-size:.7rem;color:var(--slate-400);">${formatDateTime(n.fecha)}</span>
+            <span style="font-size:.75rem;font-weight:700;color:var(--gold-600);">${escapeHtml(n.tipo)}</span>
+            <span style="font-size:.7rem;color:var(--slate-400);">${escapeHtml(formatDateTime(n.fecha))}</span>
           </div>
-          <div style="font-size:.875rem;color:var(--slate-700);">${n.contenido}</div>
+          <div style="font-size:.875rem;color:var(--slate-700);">${escapeHtml(n.contenido)}</div>
         </div>
       `).join('') || '<div style="font-size:.875rem;color:var(--slate-400);">Sin notas todavía.</div>'}
     </div>
@@ -7040,12 +7067,12 @@ function renderAsesorExpedientes() {
         const pendientes = docs.filter(d=>d.estado==='Pendiente'||d.estado==='En Revisión').length;
         const rechazados = docs.filter(d=>d.estado==='Rechazado').length;
         return `
-          <div class="card" style="cursor:pointer;" onclick="openCandidateDetail('${c.id}')">
+          <div class="card" style="cursor:pointer;" onclick="openCandidateDetail('${jsAttr(c.id)}')">
             <div class="card-body" style="display:flex;align-items:center;gap:16px;">
-              <div class="avatar avatar-lg" style="background:${getAvatarColor(c.nombre)}">${getInitials(c.nombre)}</div>
+              <div class="avatar avatar-lg" style="background:${getAvatarColor(c.nombre)}">${escapeHtml(getInitials(c.nombre))}</div>
               <div style="flex:1;">
-                <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${c.nombre}</div>
-                <div style="font-size:.875rem;color:var(--slate-500);">${c.especialidad} · ${c.pais} · ${c.estado_proceso}</div>
+                <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${escapeHtml(c.nombre)}</div>
+                <div style="font-size:.875rem;color:var(--slate-500);">${escapeHtml(c.especialidad)} · ${escapeHtml(c.pais)} · ${escapeHtml(c.estado_proceso)}</div>
               </div>
               <div style="display:flex;gap:8px;">
                 <span class="badge badge-success">✓ ${aprobados}</span>
@@ -7086,12 +7113,12 @@ function renderAsesorMatching() {
         <div style="font-size:.8125rem;font-weight:700;color:var(--slate-700);letter-spacing:.04em;text-transform:uppercase;margin-bottom:12px;">Seleccionar Candidato</div>
         <div style="display:flex;flex-direction:column;gap:8px;" id="match-cand-list">
           ${candidatos.map(c => `
-            <div class="card" style="cursor:pointer;border:2px solid transparent;" id="mc-${c.id}" onclick="selectMatchCand('${c.id}')">
+            <div class="card" style="cursor:pointer;border:2px solid transparent;" id="mc-${escapeHtml(c.id)}" onclick="selectMatchCand('${jsAttr(c.id)}')">
               <div class="card-body" style="padding:12px;display:flex;align-items:center;gap:12px;">
-                <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${getInitials(c.nombre)}</div>
+                <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${escapeHtml(getInitials(c.nombre))}</div>
                 <div style="flex:1;">
-                  <div style="font-size:.9rem;font-weight:700;">${c.nombre}</div>
-                  <div style="font-size:.8rem;color:var(--slate-500);">${c.especialidad} · ${c.nivel_aleman}</div>
+                  <div style="font-size:.9rem;font-weight:700;">${escapeHtml(c.nombre)}</div>
+                  <div style="font-size:.8rem;color:var(--slate-500);">${escapeHtml(c.especialidad)} · ${escapeHtml(c.nivel_aleman)}</div>
                 </div>
               </div>
             </div>
@@ -7102,10 +7129,10 @@ function renderAsesorMatching() {
         <div style="font-size:.8125rem;font-weight:700;color:var(--slate-700);letter-spacing:.04em;text-transform:uppercase;margin-bottom:12px;">Seleccionar Vacante</div>
         <div style="display:flex;flex-direction:column;gap:8px;" id="match-vac-list">
           ${vacantes.map(v => `
-            <div class="card" style="cursor:pointer;border:2px solid transparent;" id="mv-${v.id}" onclick="selectMatchVac('${v.id}')">
+            <div class="card" style="cursor:pointer;border:2px solid transparent;" id="mv-${escapeHtml(v.id)}" onclick="selectMatchVac('${jsAttr(v.id)}')">
               <div class="card-body" style="padding:12px;">
-                <div style="font-size:.9rem;font-weight:700;">${v.titulo}</div>
-                <div style="font-size:.8rem;color:var(--slate-500);">${v.empresa} · ${v.nivel_aleman} · ${formatCurrency(v.sueldo_min)}-${formatCurrency(v.sueldo_max)}</div>
+                <div style="font-size:.9rem;font-weight:700;">${escapeHtml(v.titulo)}</div>
+                <div style="font-size:.8rem;color:var(--slate-500);">${escapeHtml(v.empresa)} · ${escapeHtml(v.nivel_aleman)} · ${escapeHtml(formatCurrency(v.sueldo_min))}-${escapeHtml(formatCurrency(v.sueldo_max))}</div>
               </div>
             </div>
           `).join('')}
@@ -7176,11 +7203,11 @@ function renderAsesorNotas() {
             <div class="card" style="flex:1;margin-bottom:0;">
               <div class="card-body" style="padding:14px;">
                 <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                  <span style="font-size:.8125rem;font-weight:700;color:var(--gold-600);">${n.tipo}</span>
-                  <span style="font-size:.75rem;color:var(--slate-400);">${formatDateTime(n.fecha)}</span>
+                  <span style="font-size:.8125rem;font-weight:700;color:var(--gold-600);">${escapeHtml(n.tipo)}</span>
+                  <span style="font-size:.75rem;color:var(--slate-400);">${escapeHtml(formatDateTime(n.fecha))}</span>
                 </div>
-                <div style="font-size:.8125rem;font-weight:600;color:var(--slate-500);margin-bottom:4px;">Candidato: ${c?.nombre||'Desconocido'}</div>
-                <div style="font-size:.9375rem;color:var(--slate-800);">${n.contenido}</div>
+                <div style="font-size:.8125rem;font-weight:600;color:var(--slate-500);margin-bottom:4px;">Candidato: ${escapeHtml(c?.nombre)||'Desconocido'}</div>
+                <div style="font-size:.9375rem;color:var(--slate-800);">${escapeHtml(n.contenido)}</div>
               </div>
             </div>
           </div>
@@ -7220,8 +7247,8 @@ function renderAsesorCVBuilder() {
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <select class="form-select" style="min-width:240px;font-weight:600;" onchange="selectCandidateForCV(this.value)">
           ${candidatos.map(c => `
-            <option value="${c.id}" ${c.id === cand?.id ? 'selected' : ''}>
-              ${c.nombre} (${c.especialidad || 'Candidato'})
+            <option value="${escapeHtml(c.id)}" ${c.id === cand?.id ? 'selected' : ''}>
+              ${escapeHtml(c.nombre)} (${escapeHtml(c.especialidad) || 'Candidato'})
             </option>
           `).join('')}
         </select>
@@ -7234,7 +7261,7 @@ function renderAsesorCVBuilder() {
     <!-- Pestañas Formulario / Vista Previa -->
     <div class="cv-tabs-container">
       <button class="cv-tab-btn ${activeTab === 'edit' ? 'active' : ''}" onclick="switchCVTab('edit')">
-        ✏️ Formulario de Edición (${cand?.nombre || 'Candidato'})
+        ✏️ Formulario de Edición (${escapeHtml(cand?.nombre) || 'Candidato'})
       </button>
       <button class="cv-tab-btn ${activeTab === 'preview' ? 'active' : ''}" onclick="switchCVTab('preview')">
         👁️ Vista Previa Oficial (Plantilla JN)
@@ -7272,7 +7299,7 @@ function renderCandCV() {
       </div>
       <div style="display:flex;gap:10px;">
         ${activeTab === 'edit' ? `
-          <button class="btn btn-primary" onclick="saveCVForm('${cand?.id}', false); switchCVTab('preview');">👁️ Guardar y Previsualizar</button>
+          <button class="btn btn-primary" onclick="saveCVForm('${jsAttr(cand?.id)}', false); switchCVTab('preview');">👁️ Guardar y Previsualizar</button>
         ` : `
           <button class="btn btn-primary" onclick="printLebenslauf()">🖨️ Descargar / Imprimir en PDF</button>
         `}
@@ -7314,7 +7341,7 @@ function renderCVForm(candId, cv, isAsesor) {
   const sprachen = cv.sprachen || [];
 
   return `
-    <form id="cv-form" onsubmit="event.preventDefault(); saveCVForm('${candId}', true);">
+    <form id="cv-form" onsubmit="event.preventDefault(); saveCVForm('${jsAttr(candId)}', true);">
       
       <!-- 1. DATOS PERSONALES -->
       <div class="cv-form-card">
@@ -7324,53 +7351,53 @@ function renderCVForm(candId, cv, isAsesor) {
         <div class="grid grid-3" style="gap:16px; margin-bottom:16px;">
           <div class="form-group">
             <label class="form-label" for="cv-vorname">Nombres (Vorname) *</label>
-            <input class="form-input" id="cv-vorname" value="${p.vorname || ''}" placeholder="Ej: Maira Alejandra" required>
+            <input class="form-input" id="cv-vorname" value="${escapeHtml(p.vorname) || ''}" placeholder="Ej: Maira Alejandra" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="cv-name">Apellidos (Name / Nachname) *</label>
-            <input class="form-input" id="cv-name" value="${p.name || ''}" placeholder="Ej: Coronel López" required>
+            <input class="form-input" id="cv-name" value="${escapeHtml(p.name) || ''}" placeholder="Ej: Coronel López" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="cv-beruf">Profesión / Especialidad (Beruf) *</label>
-            <input class="form-input" id="cv-beruf" value="${p.beruf || ''}" placeholder="Ej: Gesundheits- und Krankenschwester o Facharzt für..." required>
+            <input class="form-input" id="cv-beruf" value="${escapeHtml(p.beruf) || ''}" placeholder="Ej: Gesundheits- und Krankenschwester o Facharzt für..." required>
           </div>
         </div>
 
         <div class="grid grid-3" style="gap:16px; margin-bottom:16px;">
           <div class="form-group">
             <label class="form-label" for="cv-geburtsdatum">Fecha de Nacimiento (Geburtsdatum)</label>
-            <input class="form-input" id="cv-geburtsdatum" value="${p.geburtsdatum || ''}" placeholder="DD/MM/AAAA (ej: 01/10/1994)">
+            <input class="form-input" id="cv-geburtsdatum" value="${escapeHtml(p.geburtsdatum) || ''}" placeholder="DD/MM/AAAA (ej: 01/10/1994)">
           </div>
           <div class="form-group">
             <label class="form-label" for="cv-nationalitaet">Nacionalidad (Nationalität)</label>
-            <input class="form-input" id="cv-nationalitaet" value="${p.nationalitaet || ''}" placeholder="Ej: kolumbianisch, mexikanisch">
+            <input class="form-input" id="cv-nationalitaet" value="${escapeHtml(p.nationalitaet) || ''}" placeholder="Ej: kolumbianisch, mexikanisch">
           </div>
           <div class="form-group">
             <label class="form-label" for="cv-familienstand">Estado Civil (Familienstand)</label>
-            <input class="form-input" id="cv-familienstand" value="${p.familienstand || ''}" placeholder="Ej: Ledig (Soltero/a), Verheiratet">
+            <input class="form-input" id="cv-familienstand" value="${escapeHtml(p.familienstand) || ''}" placeholder="Ej: Ledig (Soltero/a), Verheiratet">
           </div>
         </div>
 
         <div class="grid grid-2" style="gap:16px; margin-bottom:16px;">
           <div class="form-group">
             <label class="form-label" for="cv-telefon">Teléfono (Telefon con prefijo internacional)</label>
-            <input class="form-input" id="cv-telefon" value="${p.telefon || ''}" placeholder="Ej: (+57) 3127016458">
+            <input class="form-input" id="cv-telefon" value="${escapeHtml(p.telefon) || ''}" placeholder="Ej: (+57) 3127016458">
           </div>
           <div class="form-group">
             <label class="form-label" for="cv-email">Correo Electrónico (E-Mail)</label>
-            <input class="form-input" type="email" id="cv-email" value="${p.email || ''}" placeholder="Ej: maira9426@hotmail.com">
+            <input class="form-input" type="email" id="cv-email" value="${escapeHtml(p.email) || ''}" placeholder="Ej: maira9426@hotmail.com">
           </div>
         </div>
 
         <div class="form-group" style="margin-bottom:16px;">
           <label class="form-label" for="cv-adresse">Dirección Completa (Adresse)</label>
-          <input class="form-input" id="cv-adresse" value="${p.adresse || ''}" placeholder="Ej: Straße 27 #55b-35, Wohnung 306, Rionegro, Kolumbien">
+          <input class="form-input" id="cv-adresse" value="${escapeHtml(p.adresse) || ''}" placeholder="Ej: Straße 27 #55b-35, Wohnung 306, Rionegro, Kolumbien">
         </div>
 
         <div class="form-group">
           <label class="form-label" for="cv-foto">Fotografía Profesional</label>
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-            <input class="form-input" id="cv-foto" value="${p.foto || ''}" placeholder="URL de la fotografía o sube una imagen..." style="flex:1;min-width:220px;">
+            <input class="form-input" id="cv-foto" value="${escapeHtml(p.foto) || ''}" placeholder="URL de la fotografía o sube una imagen..." style="flex:1;min-width:220px;">
             <label class="btn btn-outline btn-sm" style="cursor:pointer;white-space:nowrap;">
               📁 Subir Imagen
               <input type="file" accept="image/*" style="display:none;" onchange="handleCvPhotoUpload(this)">
@@ -7384,7 +7411,7 @@ function renderCVForm(candId, cv, isAsesor) {
         <div class="cv-section-heading">📝 Profilzusammenfassung (Perfil Profesional / Carta de Presentación)</div>
         <div class="cv-section-sub">Breve introducción destacando trayectoria clínica, ética de trabajo y competencias en el área médica</div>
         <div class="form-group">
-          <textarea class="form-input" id="cv-profil" rows="4" placeholder="Ich bin eine proaktive professionelle Fachkraft mit fundierter Erfahrung...">${cv.profil || ''}</textarea>
+          <textarea class="form-input" id="cv-profil" rows="4" placeholder="Ich bin eine proaktive professionelle Fachkraft mit fundierter Erfahrung...">${escapeHtml(cv.profil) || ''}</textarea>
         </div>
       </div>
 
@@ -7401,20 +7428,20 @@ function renderCVForm(candId, cv, isAsesor) {
         <div id="cv-werdegang-list">
           ${werdegang.map((w, idx) => `
             <div class="cv-item-box cv-werdegang-item">
-              <button type="button" class="cv-item-remove-btn" onclick="removeWerdegangItem(${idx})">✕ Eliminar</button>
+              <button type="button" class="cv-item-remove-btn" onclick="removeWerdegangItem(${jsAttr(idx)})">✕ Eliminar</button>
               <div class="grid grid-2" style="gap:12px;margin-bottom:10px;">
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" style="font-size:0.75rem;">Período (DD/MM/AAAA – DD/MM/AAAA o AKTUELL)</label>
-                  <input class="form-input item-zeitraum" value="${w.zeitraum || ''}" placeholder="Ej: 14/03/2019 – 26/07/2020">
+                  <input class="form-input item-zeitraum" value="${escapeHtml(w.zeitraum) || ''}" placeholder="Ej: 14/03/2019 – 26/07/2020">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" style="font-size:0.75rem;">Cargo & Hospital (En mayúsculas)</label>
-                  <input class="form-input item-titel" value="${w.titel || ''}" placeholder="Ej: KRANKENSCHWESTER INTENSIVMEDIZIN VON TOLIMA">
+                  <input class="form-input item-titel" value="${escapeHtml(w.titel) || ''}" placeholder="Ej: KRANKENSCHWESTER INTENSIVMEDIZIN VON TOLIMA">
                 </div>
               </div>
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label" style="font-size:0.75rem;">Funciones y Procedimientos Clínicos</label>
-                <textarea class="form-input item-beschreibung" rows="3" placeholder="Descripción de procedimientos, administración de medicamentos, UCI, etc...">${w.beschreibung || ''}</textarea>
+                <textarea class="form-input item-beschreibung" rows="3" placeholder="Descripción de procedimientos, administración de medicamentos, UCI, etc...">${escapeHtml(w.beschreibung) || ''}</textarea>
               </div>
             </div>
           `).join('')}
@@ -7435,15 +7462,15 @@ function renderCVForm(candId, cv, isAsesor) {
         <div id="cv-ausbildung-list">
           ${ausbildung.map((a, idx) => `
             <div class="cv-item-box cv-ausbildung-item">
-              <button type="button" class="cv-item-remove-btn" onclick="removeAusbildungItem(${idx})">✕ Eliminar</button>
+              <button type="button" class="cv-item-remove-btn" onclick="removeAusbildungItem(${jsAttr(idx)})">✕ Eliminar</button>
               <div class="grid grid-2" style="gap:12px;margin-bottom:0;">
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" style="font-size:0.75rem;">Período (DD/MM/AAAA – DD/MM/AAAA)</label>
-                  <input class="form-input item-zeitraum" value="${a.zeitraum || ''}" placeholder="Ej: 20/01/2012 – 27/06/2017">
+                  <input class="form-input item-zeitraum" value="${escapeHtml(a.zeitraum) || ''}" placeholder="Ej: 20/01/2012 – 27/06/2017">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" style="font-size:0.75rem;">Título, Universidad e Institución</label>
-                  <textarea class="form-input item-beschreibung" rows="2" placeholder="Ausbildung zur Krankenschwester,\nHochschule Popular del Cesar, Valledupar, Kolumbien">${a.beschreibung || ''}</textarea>
+                  <textarea class="form-input item-beschreibung" rows="2" placeholder="Ausbildung zur Krankenschwester,\nHochschule Popular del Cesar, Valledupar, Kolumbien">${escapeHtml(a.beschreibung) || ''}</textarea>
                 </div>
               </div>
             </div>
@@ -7465,15 +7492,15 @@ function renderCVForm(candId, cv, isAsesor) {
         <div id="cv-sprachen-list">
           ${sprachen.map((s, idx) => `
             <div class="cv-item-box cv-sprachen-item" style="padding:12px 16px;">
-              <button type="button" class="cv-item-remove-btn" onclick="removeSprachenItem(${idx})">✕ Eliminar</button>
+              <button type="button" class="cv-item-remove-btn" onclick="removeSprachenItem(${jsAttr(idx)})">✕ Eliminar</button>
               <div class="grid grid-2" style="gap:12px;margin-bottom:0;">
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" style="font-size:0.75rem;">Idioma (Sprache)</label>
-                  <input class="form-input item-sprache" value="${s.sprache || ''}" placeholder="Ej: Spanisch, Deutsch, Englisch">
+                  <input class="form-input item-sprache" value="${escapeHtml(s.sprache) || ''}" placeholder="Ej: Spanisch, Deutsch, Englisch">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" style="font-size:0.75rem;">Nivel / Certificado (Niveau)</label>
-                  <input class="form-input item-niveau" value="${s.niveau || ''}" placeholder="Ej: Muttersprache, B2 Goethe-Zertifikat, B1...">
+                  <input class="form-input item-niveau" value="${escapeHtml(s.niveau) || ''}" placeholder="Ej: Muttersprache, B2 Goethe-Zertifikat, B1...">
                 </div>
               </div>
             </div>
@@ -7483,7 +7510,7 @@ function renderCVForm(candId, cv, isAsesor) {
 
       <!-- BOTONES DE ACCIÓN INFERIORES -->
       <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:24px;">
-        <button type="button" class="btn btn-outline" onclick="if($('dossier-cv-edit-box')){switchDossierCVMode('${candId}', 'preview');}else{switchCVTab('preview');}">👁️ Previsualizar Plantilla</button>
+        <button type="button" class="btn btn-outline" onclick="if($('dossier-cv-edit-box')){switchDossierCVMode('${jsAttr(candId)}', 'preview');}else{switchCVTab('preview');}">👁️ Previsualizar Plantilla</button>
         <button type="submit" class="btn btn-primary">💾 Guardar Hoja de Vida</button>
       </div>
 
@@ -7504,9 +7531,9 @@ function renderLebenslaufOfficial(cv) {
       <div class="jn-cv-deckblatt">
         <img src="/logo.png" alt="JN Palabras" class="jn-cv-logo-img">
         <div class="jn-cv-deckblatt-name-label">Name:</div>
-        <div class="jn-cv-deckblatt-name-val">${p.vorname || ''} ${p.name || ''}</div>
+        <div class="jn-cv-deckblatt-name-val">${escapeHtml(p.vorname) || ''} ${escapeHtml(p.name) || ''}</div>
         <div class="jn-cv-deckblatt-beruf-label">Beruf:</div>
-        <div class="jn-cv-deckblatt-beruf-val">${p.beruf || 'Gesundheits- und Krankenpfleger / Arzt'}</div>
+        <div class="jn-cv-deckblatt-beruf-val">${escapeHtml(p.beruf) || 'Gesundheits- und Krankenpfleger / Arzt'}</div>
       </div>
       <div class="jn-cv-page-footer">
         <strong>JN PALABRAS Consulting</strong><br>
@@ -7522,25 +7549,25 @@ function renderLebenslaufOfficial(cv) {
 
       ${cv.profil ? `
         <div class="jn-cv-profil-summary">
-          ${cv.profil.replace(/\n/g, '<br>')}
+          ${escapeHtml(cv.profil).replace(/\n/g, '<br>')}
         </div>
       ` : ''}
 
       <div class="jn-cv-section-title">Angaben zur Person</div>
       <div class="jn-cv-personal-wrap">
         <div class="jn-cv-photo-box">
-          ${p.foto ? `<img src="${p.foto}" alt="Foto" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="jn-cv-photo-placeholder" style="display:none;">👤</div>` : `<div class="jn-cv-photo-placeholder">👤</div>`}
+          ${p.foto ? `<img src="${safeUrl(p.foto)}" alt="Foto" onerror="this.style.display='none';this.nextElementSibling.style.display='block';"><div class="jn-cv-photo-placeholder" style="display:none;">👤</div>` : `<div class="jn-cv-photo-placeholder">👤</div>`}
         </div>
         <table class="jn-cv-table" style="flex:1;">
           <tbody>
-            <tr><td style="width:30%;font-weight:600;">Vorname</td><td>${p.vorname || '—'}</td></tr>
-            <tr><td style="font-weight:600;">Name</td><td>${p.name || '—'}</td></tr>
-            <tr><td style="font-weight:600;">Geburtsdatum</td><td>${p.geburtsdatum || '—'}</td></tr>
-            <tr><td style="font-weight:600;">Adresse</td><td>${p.adresse || '—'}</td></tr>
-            <tr><td style="font-weight:600;">Nationalität</td><td>${p.nationalitaet || '—'}</td></tr>
-            <tr><td style="font-weight:600;">Familienstand</td><td>${p.familienstand || '—'}</td></tr>
-            <tr><td style="font-weight:600;">Telefon</td><td>${p.telefon || '—'}</td></tr>
-            <tr><td style="font-weight:600;">E-Mail</td><td>${p.email || '—'}</td></tr>
+            <tr><td style="width:30%;font-weight:600;">Vorname</td><td>${escapeHtml(p.vorname) || '—'}</td></tr>
+            <tr><td style="font-weight:600;">Name</td><td>${escapeHtml(p.name) || '—'}</td></tr>
+            <tr><td style="font-weight:600;">Geburtsdatum</td><td>${escapeHtml(p.geburtsdatum) || '—'}</td></tr>
+            <tr><td style="font-weight:600;">Adresse</td><td>${escapeHtml(p.adresse) || '—'}</td></tr>
+            <tr><td style="font-weight:600;">Nationalität</td><td>${escapeHtml(p.nationalitaet) || '—'}</td></tr>
+            <tr><td style="font-weight:600;">Familienstand</td><td>${escapeHtml(p.familienstand) || '—'}</td></tr>
+            <tr><td style="font-weight:600;">Telefon</td><td>${escapeHtml(p.telefon) || '—'}</td></tr>
+            <tr><td style="font-weight:600;">E-Mail</td><td>${escapeHtml(p.email) || '—'}</td></tr>
           </tbody>
         </table>
       </div>
@@ -7551,10 +7578,10 @@ function renderLebenslaufOfficial(cv) {
           <tbody>
             ${werdegang.map(w => `
               <tr>
-                <td class="jn-cv-table-date-col">${w.zeitraum || ''}</td>
+                <td class="jn-cv-table-date-col">${escapeHtml(w.zeitraum) || ''}</td>
                 <td class="jn-cv-table-content-col">
-                  <div class="jn-cv-werdegang-title">${w.titel || ''}</div>
-                  <div class="jn-cv-werdegang-desc">${(w.beschreibung || '').replace(/\n/g, '<br>')}</div>
+                  <div class="jn-cv-werdegang-title">${escapeHtml(w.titel) || ''}</div>
+                  <div class="jn-cv-werdegang-desc">${escapeHtml(w.beschreibung).replace(/\n/g, '<br>')}</div>
                 </td>
               </tr>
             `).join('')}
@@ -7568,9 +7595,9 @@ function renderLebenslaufOfficial(cv) {
           <tbody>
             ${ausbildung.map(a => `
               <tr>
-                <td class="jn-cv-table-date-col">${a.zeitraum || ''}</td>
+                <td class="jn-cv-table-date-col">${escapeHtml(a.zeitraum) || ''}</td>
                 <td class="jn-cv-table-content-col">
-                  <div class="jn-cv-werdegang-desc">${(a.beschreibung || '').replace(/\n/g, '<br>')}</div>
+                  <div class="jn-cv-werdegang-desc">${escapeHtml(a.beschreibung).replace(/\n/g, '<br>')}</div>
                 </td>
               </tr>
             `).join('')}
@@ -7584,8 +7611,8 @@ function renderLebenslaufOfficial(cv) {
           <tbody>
             ${sprachen.map(s => `
               <tr>
-                <td style="width:30%;font-weight:600;">${s.sprache || ''}</td>
-                <td>${s.niveau || ''}</td>
+                <td style="width:30%;font-weight:600;">${escapeHtml(s.sprache) || ''}</td>
+                <td>${escapeHtml(s.niveau) || ''}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -7685,6 +7712,7 @@ async function createNewCandidateCV() {
     estado_proceso: 'Lead Nuevo',
     estado_homologacion: 'Pendiente'
   });
+  if (!nuevo || !nuevo.id) { showToast('No se pudo guardar', DB.errorCandidato, 'error', 7000); return; }
   State.cvSelectedCandId = nuevo.id;
   State.cvDraft = null;
   showToast('Candidato Creado', `Se ha creado a ${nombre}. Ahora puedes completar su Hoja de Vida.`, 'success');
@@ -7896,20 +7924,20 @@ function renderSuperLeads() {
               return `
                 <tr>
                   <td>
-                    <div class="td-avatar" onclick="openCandidateDetail('${c.id}')" style="cursor:pointer;" title="Ver expediente">
-                      <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${getInitials(c.nombre)}</div>
+                    <div class="td-avatar" onclick="openCandidateDetail('${jsAttr(c.id)}')" style="cursor:pointer;" title="Ver expediente">
+                      <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${escapeHtml(getInitials(c.nombre))}</div>
                       <div>
-                        <div class="td-name" style="font-weight:700; color:var(--slate-900);">${c.nombre}</div>
-                        ${c.correo ? `<div style="font-size:0.75rem; color:var(--slate-500);">${c.correo}</div>` : ''}
+                        <div class="td-name" style="font-weight:700; color:var(--slate-900);">${escapeHtml(c.nombre)}</div>
+                        ${c.correo ? `<div style="font-size:0.75rem; color:var(--slate-500);">${escapeHtml(c.correo)}</div>` : ''}
                       </div>
                     </div>
                   </td>
                   <td>
                     <span style="font-size:1.1rem; vertical-align:middle;">${countryFlag(c.pais)}</span>
-                    <span style="font-size:0.85rem; font-weight:500;">${c.pais}</span>
+                    <span style="font-size:0.85rem; font-weight:500;">${escapeHtml(c.pais)}</span>
                   </td>
                   <td>
-                    <span style="font-size:0.875rem; font-weight:600; color:var(--slate-800);">${(c.especialidad && !c.especialidad.includes('Ver Test')) ? c.especialidad : (c.respuestas_elegibilidad?.profession || 'Salud')}</span>
+                    <span style="font-size:0.875rem; font-weight:600; color:var(--slate-800);">${(c.especialidad && !c.especialidad.includes('Ver Test')) ? escapeHtml(c.especialidad) : (escapeHtml(c.respuestas_elegibilidad?.profession) || 'Salud')}</span>
                     ${c.estado_solicitud === 'No elegible' && !c.aprobado_por ? `
                       <span class="badge" style="background:#f1f5f9; color:#475569; font-size:0.65rem; margin-left:4px; font-weight:700;" title="Puntaje por debajo de 20: revisar el caso">No elegible</span>
                     ` : (c.estado_solicitud === 'Pendiente' || !c.aprobado_por) ? `
@@ -7918,20 +7946,20 @@ function renderSuperLeads() {
                     ${c.id_socio ? `<span class="badge" style="background:#ecfdf5; color:#065f46; font-size:0.65rem; margin-left:4px; font-weight:700;" title="Referido por un aliado">🤝 ${escapeHtml((DB.getUsuarios().find(u => u.id === c.id_socio) || {}).nombre || 'Aliado')}</span>` : ''}
                   </td>
                   <td>
-                    <span class="badge badge-info" style="font-size:0.7rem;">${(c.nivel_aleman && !c.nivel_aleman.includes('Ver Test')) ? c.nivel_aleman : (c.respuestas_elegibilidad?.german || 'A1')}</span>
+                    <span class="badge badge-info" style="font-size:0.7rem;">${(c.nivel_aleman && !c.nivel_aleman.includes('Ver Test')) ? escapeHtml(c.nivel_aleman) : (escapeHtml(c.respuestas_elegibilidad?.german) || 'A1')}</span>
                   </td>
                   <td>
                     ${c.puntaje_elegibilidad !== undefined 
-                      ? `<span class="badge ${c.puntaje_elegibilidad >= 20 ? 'badge-success' : 'badge-warning'}" style="font-weight:700;">${c.puntaje_elegibilidad} pts</span>` 
+                      ? `<span class="badge ${c.puntaje_elegibilidad >= 20 ? 'badge-success' : 'badge-warning'}" style="font-weight:700;">${escapeHtml(c.puntaje_elegibilidad)} pts</span>` 
                       : `<span style="color:var(--slate-400); font-size:0.75rem;">—</span>`}
                   </td>
                   <td>
-                    <span style="font-size:0.8rem; color:var(--slate-500);">${formatDateTime(c.fecha_alta)}</span>
+                    <span style="font-size:0.8rem; color:var(--slate-500);">${escapeHtml(formatDateTime(c.fecha_alta))}</span>
                   </td>
                   <td>
                     ${isAssigned ? `
                       <span class="lead-status-pill assigned" title="Asesor asignado">
-                        👤 ${c.nombre_asesor || asesorActual?.nombre || 'Asesor'}
+                        👤 ${escapeHtml(c.nombre_asesor) || escapeHtml(asesorActual?.nombre) || 'Asesor'}
                       </span>
                     ` : `
                       <span class="lead-status-pill unassigned" title="Pendiente de asignación">
@@ -7941,29 +7969,29 @@ function renderSuperLeads() {
                   </td>
                   <td style="text-align:right;">
                     <div style="display:inline-flex; align-items:center; gap:6px;">
-                      <select class="form-select form-select-sm" id="lead-sel-${c.id}" style="font-size:0.8rem; padding:4px 8px; width:150px;">
+                      <select class="form-select form-select-sm" id="lead-sel-${escapeHtml(c.id)}" style="font-size:0.8rem; padding:4px 8px; width:150px;">
                         <option value="">-- Designar --</option>
                         ${asesores.map(a => {
                           const carga = candidatos.filter(x => x.id_asesor === a.id).length;
                           return `
-                            <option value="${a.id}" ${c.id_asesor === a.id ? 'selected' : ''}>
-                              ${a.nombre.split(' ')[0]} (${carga} leads)
+                            <option value="${escapeHtml(a.id)}" ${c.id_asesor === a.id ? 'selected' : ''}>
+                              ${escapeHtml(a.nombre.split(' ')[0])} (${carga} leads)
                             </option>
                           `;
                         }).join('')}
                       </select>
-                      <button class="btn btn-primary btn-sm" onclick="ejecutarDesignacion('${c.id}')" title="Confirmar designación de asesor">
+                      <button class="btn btn-primary btn-sm" onclick="ejecutarDesignacion('${jsAttr(c.id)}')" title="Confirmar designación de asesor">
                         ✓
                       </button>
-                      <button class="btn btn-outline btn-sm" onclick="openSpeechWidgetForCandidate('${c.id}')" title="Llamada 1er Contacto (CRM)">
+                      <button class="btn btn-outline btn-sm" onclick="openSpeechWidgetForCandidate('${jsAttr(c.id)}')" title="Llamada 1er Contacto (CRM)">
                         📞
                       </button>
                       ${(c.estado_solicitud === 'Pendiente' || !c.aprobado_por) ? `
-                        <button class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:4px 8px; font-weight:700;" onclick="openAcceptApplicationModal('${c.id}')" title="Aceptar Solicitud & Crear Perfil">
+                        <button class="btn btn-sm" style="background:#059669; color:#fff; border:none; padding:4px 8px; font-weight:700;" onclick="openAcceptApplicationModal('${jsAttr(c.id)}')" title="Aceptar Solicitud & Crear Perfil">
                           ✅
                         </button>
                       ` : ''}
-                      <button class="btn btn-outline btn-sm" onclick="openCandidateDetail('${c.id}')" title="Ver solicitud completa y test">
+                      <button class="btn btn-outline btn-sm" onclick="openCandidateDetail('${jsAttr(c.id)}')" title="Ver solicitud completa y test">
                         👁️
                       </button>
                     </div>
@@ -8027,10 +8055,10 @@ function renderSuperAsesores() {
             <!-- Header del Asesor -->
             <div style="display:flex; justify-content:space-between; align-items:flex-start;">
               <div style="display:flex; gap:12px; align-items:center;">
-                <div class="avatar avatar-lg" style="background:${getAvatarColor(a.nombre)}">${getInitials(a.nombre)}</div>
+                <div class="avatar avatar-lg" style="background:${getAvatarColor(a.nombre)}">${escapeHtml(getInitials(a.nombre))}</div>
                 <div>
-                  <h3 style="font-size:1.05rem; font-weight:700; color:var(--slate-900); margin:0;">${a.nombre}</h3>
-                  <div style="font-size:0.75rem; color:var(--slate-500);">${a.correo}</div>
+                  <h3 style="font-size:1.05rem; font-weight:700; color:var(--slate-900); margin:0;">${escapeHtml(a.nombre)}</h3>
+                  <div style="font-size:0.75rem; color:var(--slate-500);">${escapeHtml(a.correo)}</div>
                 </div>
               </div>
               <span class="badge badge-success" style="font-size:0.7rem;">Activo</span>
@@ -8074,7 +8102,7 @@ function renderSuperAsesores() {
 
             <!-- Botones de Acción -->
             <div style="display:flex; gap:8px; margin-top:4px;">
-              <button class="btn btn-outline btn-sm" style="flex:1; justify-content:center;" onclick="verKanbanAsesor('${a.id}')">
+              <button class="btn btn-outline btn-sm" style="flex:1; justify-content:center;" onclick="verKanbanAsesor('${jsAttr(a.id)}')">
                 📊 Ver en Kanban
               </button>
               <button class="btn btn-primary btn-sm" style="flex:1; justify-content:center;" onclick="navigateTo('super-leads'); filtrarLeads('pendientes');">
@@ -8109,22 +8137,22 @@ function renderSuperKanban() {
         ${kanban_columns.map(col => {
           const cards = candidatos.filter(c => c.estado_proceso === col.id);
           return `
-            <div class="kanban-col" data-col="${col.id}" id="col-${col.id.replace(/\s+/g,'-')}">
+            <div class="kanban-col" data-col="${escapeHtml(col.id)}" id="col-${escapeHtml(col.id.replace(/\s+/g,'-'))}">
               <div class="kanban-col-header">
-                <span class="kanban-col-title">${col.icon} ${(typeof i18n !== 'undefined' && i18n.getPipelinePhaseLabel) ? i18n.getPipelinePhaseLabel(col.id, col.label) : col.label}</span>
+                <span class="kanban-col-title">${col.icon} ${(typeof i18n !== 'undefined' && i18n.getPipelinePhaseLabel) ? i18n.getPipelinePhaseLabel(col.id, col.label) : escapeHtml(col.label)}</span>
                 <span class="kanban-col-count">${cards.length}</span>
               </div>
-              <div class="kanban-drop-zone" data-col="${col.id}">
+              <div class="kanban-drop-zone" data-col="${escapeHtml(col.id)}">
                 ${cards.map(c => `
-                  <div class="kanban-card" draggable="true" data-id="${c.id}" data-col="${col.id}"
-                       onclick="openCandidateDetail('${c.id}')">
-                    <div class="kanban-card-name">${c.nombre}</div>
-                    <div class="kanban-card-spec">${c.especialidad} · ${c.pais}</div>
+                  <div class="kanban-card" draggable="true" data-id="${escapeHtml(c.id)}" data-col="${escapeHtml(col.id)}"
+                       onclick="openCandidateDetail('${jsAttr(c.id)}')">
+                    <div class="kanban-card-name">${escapeHtml(c.nombre)}</div>
+                    <div class="kanban-card-spec">${escapeHtml(c.especialidad)} · ${escapeHtml(c.pais)}</div>
                     
                     <div style="margin-top:6px; margin-bottom:4px;">
                       ${c.id_asesor ? `
                         <span class="badge" style="background:#e0f2fe; color:#0284c7; font-size:0.65rem; border:1px solid #bae6fd;">
-                          👤 ${c.nombre_asesor ? c.nombre_asesor.split(' ')[0] : 'Asesor'}
+                          👤 ${c.nombre_asesor ? escapeHtml(c.nombre_asesor.split(' ')[0]) : 'Asesor'}
                         </span>
                       ` : `
                         <span class="badge" style="background:#fee2e2; color:#dc2626; font-size:0.65rem; border:1px solid #fecaca;">
@@ -8134,7 +8162,7 @@ function renderSuperKanban() {
                     </div>
 
                     <div class="kanban-card-footer">
-                      <span class="badge badge-info" style="font-size:.65rem;">${c.nivel_aleman}</span>
+                      <span class="badge badge-info" style="font-size:.65rem;">${escapeHtml(c.nivel_aleman)}</span>
                       <span style="font-size:.7rem;color:var(--slate-400);">${countryFlag(c.pais)}</span>
                     </div>
                   </div>
@@ -8162,15 +8190,15 @@ function renderSuperKanban() {
             </thead>
             <tbody>
               ${candidatos.map(c => `
-                <tr onclick="openCandidateDetail('${c.id}')" style="cursor:pointer">
-                  <td><div class="td-avatar"><div class="avatar" style="background:${getAvatarColor(c.nombre)}">${getInitials(c.nombre)}</div><div class="td-name">${c.nombre}</div></div></td>
-                  <td><span style="font-size:1rem;">${countryFlag(c.pais)}</span> ${c.pais}</td>
-                  <td>${c.especialidad}</td>
-                  <td><span class="badge badge-info">${c.nivel_aleman}</span></td>
+                <tr onclick="openCandidateDetail('${jsAttr(c.id)}')" style="cursor:pointer">
+                  <td><div class="td-avatar"><div class="avatar" style="background:${getAvatarColor(c.nombre)}">${escapeHtml(getInitials(c.nombre))}</div><div class="td-name">${escapeHtml(c.nombre)}</div></div></td>
+                  <td><span style="font-size:1rem;">${countryFlag(c.pais)}</span> ${escapeHtml(c.pais)}</td>
+                  <td>${escapeHtml(c.especialidad)}</td>
+                  <td><span class="badge badge-info">${escapeHtml(c.nivel_aleman)}</span></td>
                   <td>
-                    ${c.id_asesor ? `<span class="badge badge-info">👤 ${c.nombre_asesor}</span>` : `<span class="badge badge-danger">⚠️ Sin Asignar</span>`}
+                    ${c.id_asesor ? `<span class="badge badge-info">👤 ${escapeHtml(c.nombre_asesor)}</span>` : `<span class="badge badge-danger">⚠️ Sin Asignar</span>`}
                   </td>
-                  <td><span class="badge badge-warning">${c.estado_proceso}</span></td>
+                  <td><span class="badge badge-warning">${escapeHtml(c.estado_proceso)}</span></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -8193,8 +8221,8 @@ function renderSuperKanban() {
             <option value="all" style="color:#000;" ${_superKanbanAsesorFilter==='all'?'selected':''}>Todos los Asesores</option>
             <option value="unassigned" style="color:#000;" ${_superKanbanAsesorFilter==='unassigned'?'selected':''}>⚠️ Solo Sin Asignar</option>
             ${asesores.map(a => `
-              <option value="${a.id}" style="color:#000;" ${_superKanbanAsesorFilter===a.id?'selected':''}>
-                ${a.nombre} (${allCandidatos.filter(x=>x.id_asesor===a.id).length})
+              <option value="${escapeHtml(a.id)}" style="color:#000;" ${_superKanbanAsesorFilter===a.id?'selected':''}>
+                ${escapeHtml(a.nombre)} (${allCandidatos.filter(x=>x.id_asesor===a.id).length})
               </option>
             `).join('')}
           </select>
@@ -8349,10 +8377,10 @@ function renderProfGrupos() {
         <div class="card">
           <div class="card-header">
             <div>
-              <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${g.nombre}</div>
-              <div style="font-size:.8125rem;color:var(--slate-500);">${g.horario} · ${g.modalidad} · <a href="${g.enlace}" target="_blank" style="color:var(--gold-600);">Enlace clase 🔗</a></div>
+              <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${escapeHtml(g.nombre)}</div>
+              <div style="font-size:.8125rem;color:var(--slate-500);">${escapeHtml(g.horario)} · ${escapeHtml(g.modalidad)} · <a href="${safeUrl(g.enlace)}" target="_blank" style="color:var(--gold-600);">Enlace clase 🔗</a></div>
             </div>
-            <span class="badge badge-info">Nivel ${g.nivel}</span>
+            <span class="badge badge-info">Nivel ${escapeHtml(g.nivel)}</span>
           </div>
           <div class="card-body" style="padding:0;">
             <table class="data-table">
@@ -8360,15 +8388,15 @@ function renderProfGrupos() {
               <tbody>
                 ${inscriptos.map(i => `
                   <tr>
-                    <td><div class="td-avatar"><div class="avatar avatar-sm" style="background:${getAvatarColor(i.candidato?.nombre||'')}">${getInitials(i.candidato?.nombre||'?')}</div><div class="td-name">${i.candidato?.nombre||'Desconocido'}</div></div></td>
-                    <td>${i.candidato?.pais||'—'}</td>
+                    <td><div class="td-avatar"><div class="avatar avatar-sm" style="background:${getAvatarColor(i.candidato?.nombre||'')}">${escapeHtml(getInitials(i.candidato?.nombre||'?'))}</div><div class="td-name">${escapeHtml(i.candidato?.nombre)||'Desconocido'}</div></div></td>
+                    <td>${escapeHtml(i.candidato?.pais)||'—'}</td>
                     <td>
-                      <span style="font-weight:700;color:${i.nota_ultima>=6?'var(--success)':'var(--danger)'};">${i.nota_ultima}/10</span>
+                      <span style="font-weight:700;color:${i.nota_ultima>=6?'var(--success)':'var(--danger)'};">${escapeHtml(i.nota_ultima)}/10</span>
                     </td>
                     <td>
                       <div style="display:flex;align-items:center;gap:8px;">
-                        <div class="progress-bar-base" style="width:80px;"><div class="progress-fill ${i.asistencia<70?'':'success'}" style="width:${i.asistencia}%;${i.asistencia<70?'background:var(--danger);':''}"></div></div>
-                        <span style="font-size:.8125rem;font-weight:700;">${i.asistencia}%</span>
+                        <div class="progress-bar-base" style="width:80px;"><div class="progress-fill ${i.asistencia<70?'':'success'}" style="width:${escapeHtml(i.asistencia)}%;${i.asistencia<70?'background:var(--danger);':''}"></div></div>
+                        <span style="font-size:.8125rem;font-weight:700;">${escapeHtml(i.asistencia)}%</span>
                       </div>
                     </td>
                     <td>
@@ -8396,9 +8424,9 @@ function renderProfCalificaciones() {
       return `
         <div class="card">
           <div class="card-header">
-            <div style="font-size:1rem;font-weight:700;">${g.nombre}</div>
+            <div style="font-size:1rem;font-weight:700;">${escapeHtml(g.nombre)}</div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-primary btn-sm" onclick="registrarExamen('${g.id}')">+ Registrar Examen</button>
+              <button class="btn btn-primary btn-sm" onclick="registrarExamen('${jsAttr(g.id)}')">+ Registrar Examen</button>
             </div>
           </div>
           <div class="card-body" style="padding:0;">
@@ -8407,20 +8435,20 @@ function renderProfCalificaciones() {
               <tbody>
                 ${inscriptos.map(i => `
                   <tr>
-                    <td class="td-name">${i.candidato?.nombre||'—'}</td>
-                    <td>${i.candidato?.especialidad||'—'}</td>
+                    <td class="td-name">${escapeHtml(i.candidato?.nombre)||'—'}</td>
+                    <td>${escapeHtml(i.candidato?.especialidad)||'—'}</td>
                     <td>
-                      <input type="number" min="0" max="10" step="0.1" value="${i.nota_ultima}"
+                      <input type="number" min="0" max="10" step="0.1" value="${escapeHtml(i.nota_ultima)}"
                         style="width:64px;padding:4px 8px;border:1.5px solid var(--slate-300);border-radius:var(--radius-sm);font-weight:700;"
-                        id="nota-${i.id}" onchange="updateNota('${i.id}', this.value)">
+                        id="nota-${escapeHtml(i.id)}" onchange="updateNota('${jsAttr(i.id)}', this.value)">
                     </td>
                     <td>
-                      <input type="number" min="0" max="100" value="${i.asistencia}"
+                      <input type="number" min="0" max="100" value="${escapeHtml(i.asistencia)}"
                         style="width:64px;padding:4px 8px;border:1.5px solid var(--slate-300);border-radius:var(--radius-sm);"
-                        id="asist-${i.id}" onchange="updateAsistencia('${i.id}', this.value)">%
+                        id="asist-${escapeHtml(i.id)}" onchange="updateAsistencia('${jsAttr(i.id)}', this.value)">%
                     </td>
                     <td>
-                      <button class="btn btn-sm btn-outline" onclick="guardarCalif('${i.id}')">💾</button>
+                      <button class="btn btn-sm btn-outline" onclick="guardarCalif('${jsAttr(i.id)}')">💾</button>
                     </td>
                   </tr>
                 `).join('')}
@@ -8464,16 +8492,16 @@ function renderProfAlertas() {
           ${enRiesgo.map(a => `
             <div class="card" style="border-left:4px solid var(--danger);">
               <div class="card-body" style="display:flex;align-items:center;gap:16px;">
-                <div class="avatar avatar-lg" style="background:${getAvatarColor(a.candidato?.nombre||'')}">${getInitials(a.candidato?.nombre||'?')}</div>
+                <div class="avatar avatar-lg" style="background:${getAvatarColor(a.candidato?.nombre||'')}">${escapeHtml(getInitials(a.candidato?.nombre||'?'))}</div>
                 <div style="flex:1;">
-                  <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${a.candidato?.nombre||'Desconocido'}</div>
-                  <div style="font-size:.875rem;color:var(--slate-500);">Grupo: ${a.grupo?.nombre||'—'}</div>
+                  <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${escapeHtml(a.candidato?.nombre)||'Desconocido'}</div>
+                  <div style="font-size:.875rem;color:var(--slate-500);">Grupo: ${escapeHtml(a.grupo?.nombre)||'—'}</div>
                   <div style="display:flex;gap:8px;margin-top:6px;">
-                    ${a.nota_ultima < 6  ? `<span class="badge badge-danger">📉 Nota: ${a.nota_ultima}/10</span>` : ''}
-                    ${a.asistencia  < 70 ? `<span class="badge badge-danger">❌ Asist: ${a.asistencia}%</span>` : ''}
+                    ${a.nota_ultima < 6  ? `<span class="badge badge-danger">📉 Nota: ${escapeHtml(a.nota_ultima)}/10</span>` : ''}
+                    ${a.asistencia  < 70 ? `<span class="badge badge-danger">❌ Asist: ${escapeHtml(a.asistencia)}%</span>` : ''}
                   </div>
                 </div>
-                <button class="btn btn-outline btn-sm" onclick="notificarAsesorRiesgo('${a.id_candidato}')">📢 Notificar Asesor</button>
+                <button class="btn btn-outline btn-sm" onclick="notificarAsesorRiesgo('${jsAttr(a.id_candidato)}')">📢 Notificar Asesor</button>
               </div>
             </div>
           `).join('')}
@@ -8500,16 +8528,16 @@ function renderProfMateriales() {
       const iconsTipo = { PDF:'📄', Ejercicio:'✏️', 'Guía Cultural':'🌍', Video:'🎬', 'Terminología Médica':'🩺', Audio:'🎧', Otro:'📁' };
       return `
         <div class="card">
-          <div class="card-header"><div style="font-weight:700;">${g.nombre}</div><span class="badge badge-info">${mats.length} archivos</span></div>
+          <div class="card-header"><div style="font-weight:700;">${escapeHtml(g.nombre)}</div><span class="badge badge-info">${mats.length} archivos</span></div>
           <div class="card-body">
             ${mats.length===0 ? '<div class="empty-state" style="padding:16px;"><div class="empty-desc">Sin materiales subidos.</div></div>' : ''}
             <div class="doc-grid">
               ${mats.map(m => `
                 <div class="doc-card">
                   <div class="doc-card-icon">${iconsTipo[m.tipo]||'📁'}</div>
-                  <div class="doc-card-name">${m.titulo}</div>
-                  <div style="font-size:.75rem;color:var(--slate-400);">${m.tipo} · ${formatDateTime(m.fecha)}</div>
-                  <div style="margin-top:10px;"><a href="${m.url}" target="_blank" class="btn btn-outline btn-sm w-full" style="width:100%;justify-content:center;">Abrir</a></div>
+                  <div class="doc-card-name">${escapeHtml(m.titulo)}</div>
+                  <div style="font-size:.75rem;color:var(--slate-400);">${escapeHtml(m.tipo)} · ${escapeHtml(formatDateTime(m.fecha))}</div>
+                  <div style="margin-top:10px;"><a href="${safeUrl(m.url)}" target="_blank" class="btn btn-outline btn-sm w-full" style="width:100%;justify-content:center;">Abrir</a></div>
                 </div>
               `).join('')}
             </div>
@@ -8531,7 +8559,7 @@ function renderProfMateriales() {
               <select class="form-select" id="mat-tipo"><option>PDF</option><option>Ejercicio</option><option>Guía Cultural</option><option>Terminología Médica</option><option>Video</option></select>
             </div>
             <div class="form-group"><label class="form-label">Grupo</label>
-              <select class="form-select" id="mat-grupo">${grupos.map(g=>`<option value="${g.id}">${g.nombre}</option>`).join('')}</select>
+              <select class="form-select" id="mat-grupo">${grupos.map(g=>`<option value="${escapeHtml(g.id)}">${escapeHtml(g.nombre)}</option>`).join('')}</select>
             </div>
             <div class="doc-upload-area" onclick="simulateUpload()">
               <div style="font-size:2rem;margin-bottom:8px;">📎</div>
@@ -8611,7 +8639,7 @@ function renderCandRoadmap() {
     <div class="card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:24px;box-shadow:0 4px 15px rgba(0,0,0,0.04);margin-bottom:24px;padding:24px 28px;">
       <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
         <div style="width:72px;height:72px;border-radius:20px;background:#801020;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:800;font-family:var(--font-heading);box-shadow:0 8px 16px rgba(128,16,32,0.25);">
-          ${getInitials(cand.nombre)}
+          ${escapeHtml(getInitials(cand.nombre))}
         </div>
         <div style="flex:1;min-width:260px;">
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -8741,7 +8769,7 @@ function renderCandRoadmap() {
           </div>
         </div>
         <p style="font-size:0.825rem;color:#475569;margin-bottom:14px;">Tu asesor está disponible para guiarte en el aprendizaje del idioma y la homologación.</p>
-        <button class="btn btn-outline btn-sm w-full" onclick="showToast('Asesor en Contacto', 'Puedes coordinar con ${escapeHtml(asesorNombre)} en tus sesiones de tutoría o por correo.', 'info')" style="width:100%;border-radius:10px;font-weight:700;">
+        <button class="btn btn-outline btn-sm w-full" onclick="showToast('Asesor en Contacto', 'Puedes coordinar con ${jsAttr(asesorNombre)} en tus sesiones de tutoría o por correo.', 'info')" style="width:100%;border-radius:10px;font-weight:700;">
           Contactar con mi Asesor
         </button>
       </div>
@@ -8765,7 +8793,7 @@ function renderCandDocumentos() {
           <h1 class="page-title" style="font-family:var(--font-heading);color:var(--wine-800);">Bóveda de Documentación Oficial</h1>
           <p class="page-subtitle">Documentos requeridos para el proceso de homologación y visado hacia Alemania (ZAV)</p>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openUploadDocModal('${cand.id}')" style="background:#801020;border-color:#801020;border-radius:12px;display:inline-flex;align-items:center;gap:6px;font-weight:700;">
+        <button class="btn btn-primary btn-sm" onclick="openUploadDocModal('${jsAttr(cand.id)}')" style="background:#801020;border-color:#801020;border-radius:12px;display:inline-flex;align-items:center;gap:6px;font-weight:700;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
           Subir Nuevo Documento
         </button>
@@ -8795,13 +8823,13 @@ function renderCandDocumentos() {
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
             <span style="font-size:0.75rem;font-weight:800;padding:4px 12px;border-radius:12px;background:${doc.badgeColor || '#10b981'}15;color:${doc.badgeColor || '#10b981'};border:1px solid ${doc.badgeColor || '#10b981'}30;">
-              ${doc.badgeLabel || doc.estado}
+              ${escapeHtml(doc.badgeLabel) || escapeHtml(doc.estado)}
             </span>
-            <button class="btn btn-outline btn-xs" onclick="openCandidateDocumentViewer('${cand.id}', '${doc.id}')" style="border-radius:10px;padding:6px 14px;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
+            <button class="btn btn-outline btn-xs" onclick="openCandidateDocumentViewer('${jsAttr(cand.id)}', '${jsAttr(doc.id)}')" style="border-radius:10px;padding:6px 14px;font-weight:700;display:inline-flex;align-items:center;gap:4px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               Ver Documento
             </button>
-            <button class="btn btn-outline btn-xs" onclick="openUploadDocModal('${cand.id}')" style="border-radius:10px;padding:6px 12px;font-weight:600;color:#475569;" title="Actualizar o subir nueva versión">
+            <button class="btn btn-outline btn-xs" onclick="openUploadDocModal('${jsAttr(cand.id)}')" style="border-radius:10px;padding:6px 12px;font-weight:600;color:#475569;" title="Actualizar o subir nueva versión">
               🔄 Actualizar
             </button>
           </div>
@@ -8846,12 +8874,12 @@ function renderCandAula() {
         <div style="display:flex; gap:16px; align-items:center; background:#f8fafc; padding:12px 20px; border-radius:16px; border:1px solid #e2e8f0;">
           <div>
             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">Asistencia a Clases</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#0284c7;">${pct}%</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#0284c7;">${escapeHtml(pct)}%</div>
           </div>
           <div style="width:1px; height:32px; background:#cbd5e1;"></div>
           <div>
             <div style="font-size:0.75rem; color:#64748b; font-weight:600;">Horas Cursadas</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#10b981;">${horas} hrs</div>
+            <div style="font-size:1.5rem; font-weight:800; color:#10b981;">${escapeHtml(horas)} hrs</div>
           </div>
         </div>
       </div>
@@ -8862,13 +8890,13 @@ function renderCandAula() {
         <div class="card" style="border-top:3px solid #801020; border-radius:18px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.02);">
           <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:12px;">
             <div>
-              <div style="font-size:1.05rem;font-weight:800;color:var(--slate-900);">${g.nombre}</div>
-              <div style="font-size:.85rem;color:var(--slate-500);margin-top:2px;">🕒 ${g.horario}</div>
+              <div style="font-size:1.05rem;font-weight:800;color:var(--slate-900);">${escapeHtml(g.nombre)}</div>
+              <div style="font-size:.85rem;color:var(--slate-500);margin-top:2px;">🕒 ${escapeHtml(g.horario)}</div>
             </div>
-            <span class="badge badge-info" style="font-weight:700;">Nivel ${g.nivel}</span>
+            <span class="badge badge-info" style="font-weight:700;">Nivel ${escapeHtml(g.nivel)}</span>
           </div>
           <div style="display:flex;gap:8px;margin-top:14px;">
-            <a href="${g.enlace}" target="_blank" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;background:#801020;border-color:#801020;font-weight:700;border-radius:10px;">
+            <a href="${safeUrl(g.enlace)}" target="_blank" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;background:#801020;border-color:#801020;font-weight:700;border-radius:10px;">
               🎥 Entrar a Clase en Vivo (Google Meet)
             </a>
           </div>
@@ -8882,9 +8910,9 @@ function renderCandAula() {
         ${mats.slice(0,6).map(m => `
           <div class="doc-card" style="border-radius:14px; border:1px solid #e2e8f0; padding:16px;">
             <div class="doc-card-icon" style="font-size:1.6rem; margin-bottom:8px;">📄</div>
-            <div class="doc-card-name" style="font-weight:700; color:#0f172a; font-size:0.9rem;">${m.titulo}</div>
-            <div style="font-size:.75rem;color:var(--slate-400);margin-bottom:10px; margin-top:2px;">${m.tipo} · ${formatDateTime(m.fecha)}</div>
-            <a href="${m.url}" class="btn btn-outline btn-sm w-full" style="width:100%;justify-content:center;border-radius:8px;font-weight:600;">Descargar</a>
+            <div class="doc-card-name" style="font-weight:700; color:#0f172a; font-size:0.9rem;">${escapeHtml(m.titulo)}</div>
+            <div style="font-size:.75rem;color:var(--slate-400);margin-bottom:10px; margin-top:2px;">${escapeHtml(m.tipo)} · ${escapeHtml(formatDateTime(m.fecha))}</div>
+            <a href="${safeUrl(m.url)}" class="btn btn-outline btn-sm w-full" style="width:100%;justify-content:center;border-radius:8px;font-weight:600;">Descargar</a>
           </div>
         `).join('')}
       </div>
@@ -8949,8 +8977,8 @@ function renderCandOfertas() {
             </div>
           </div>
           <div>
-            <span class="badge ${e.estado==='Confirmada'?'badge-success':e.estado==='Propuesta'?'badge-warning':'badge-slate'}">${e.estado}</span>
-            ${e.enlace ? `<div style="margin-top:8px;"><a href="${e.enlace}" target="_blank" class="btn btn-primary btn-sm" style="background:#801020; border-color:#801020; font-weight:700; border-radius:8px;">🎥 Unirse</a></div>` : ''}
+            <span class="badge ${e.estado==='Confirmada'?'badge-success':e.estado==='Propuesta'?'badge-warning':'badge-slate'}">${escapeHtml(e.estado)}</span>
+            ${e.enlace ? `<div style="margin-top:8px;"><a href="${safeUrl(e.enlace)}" target="_blank" class="btn btn-primary btn-sm" style="background:#801020; border-color:#801020; font-weight:700; border-radius:8px;">🎥 Unirse</a></div>` : ''}
           </div>
         </div>
       </div>
@@ -9031,7 +9059,7 @@ function renderEmpCandidatos() {
                   <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;">
                     <div style="display:flex; align-items:center; gap:12px;">
                       <div style="width:48px; height:48px; border-radius:14px; background:#801020; color:#ffffff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.15rem;">
-                        ${getInitials(c.nombre)}
+                        ${escapeHtml(getInitials(c.nombre))}
                       </div>
                       <div>
                         <h4 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">${escapeHtml(c.nombre)}</h4>
@@ -9049,26 +9077,26 @@ function renderEmpCandidatos() {
                   </div>
 
                   <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
-                    <span class="badge badge-info" style="font-weight:700;">🗣️ Alemán ${c.nivel_aleman || 'B1'} (${asisPct}% asist.)</span>
-                    <span class="badge badge-gold" style="font-weight:700;">⚕️ ${c.estado_homologacion || 'Homologación § 81a'}</span>
+                    <span class="badge badge-info" style="font-weight:700;">🗣️ Alemán ${escapeHtml(c.nivel_aleman) || 'B1'} (${escapeHtml(asisPct)}% asist.)</span>
+                    <span class="badge badge-gold" style="font-weight:700;">⚕️ ${escapeHtml(c.estado_homologacion) || 'Homologación § 81a'}</span>
                     <span class="badge badge-success" style="font-weight:700;">📄 ${validados}/${totalDocs} docs validados</span>
                   </div>
                 </div>
 
                 <div style="display:flex; flex-direction:column; gap:8px; border-top:1px solid #f1f5f9; padding-top:14px;">
                   <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <button class="btn btn-outline btn-sm" onclick="openCandidateCVModal('${c.id}')" style="font-weight:700; border-radius:10px; font-size:0.8rem;" title="Ver Curriculum Vitae completo en formato oficial alemán">
+                    <button class="btn btn-outline btn-sm" onclick="openCandidateCVModal('${jsAttr(c.id)}')" style="font-weight:700; border-radius:10px; font-size:0.8rem;" title="Ver Curriculum Vitae completo en formato oficial alemán">
                       📄 Ver CV Alemán
                     </button>
-                    <button class="btn btn-primary btn-sm" onclick="solicitarEntrevista('${c.id}')" style="background:#801020; border-color:#801020; font-weight:700; border-radius:10px; font-size:0.8rem;">
+                    <button class="btn btn-primary btn-sm" onclick="solicitarEntrevista('${jsAttr(c.id)}')" style="background:#801020; border-color:#801020; font-weight:700; border-radius:10px; font-size:0.8rem;">
                       📅 Agendar Entrevista
                     </button>
                   </div>
                   <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <button class="btn btn-outline btn-sm" onclick="confirmarAceptacionEmpresa('${c.id}')" style="font-weight:700; border-radius:10px; font-size:0.78rem; color:#15803d; border-color:#bbf7d0;">
+                    <button class="btn btn-outline btn-sm" onclick="confirmarAceptacionEmpresa('${jsAttr(c.id)}')" style="font-weight:700; border-radius:10px; font-size:0.78rem; color:#15803d; border-color:#bbf7d0;">
                       ✅ Aceptar Perfil
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="openCompanyFeedbackModal('${c.id}')" style="font-weight:700; border-radius:10px; font-size:0.78rem; color:#475569;">
+                    <button class="btn btn-outline btn-sm" onclick="openCompanyFeedbackModal('${jsAttr(c.id)}')" style="font-weight:700; border-radius:10px; font-size:0.78rem; color:#475569;">
                       💬 Feedback
                     </button>
                   </div>
@@ -9088,20 +9116,20 @@ function renderEmpCandidatos() {
       </div>
       <div class="grid grid-3" id="blind-grid">
         ${disponibles.map((c, i) => `
-          <div class="blind-card" data-spec="${c.especialidad}" data-level="${c.nivel_aleman}" id="bc-${c.id}">
+          <div class="blind-card" data-spec="${escapeHtml(c.especialidad)}" data-level="${escapeHtml(c.nivel_aleman)}" id="bc-${escapeHtml(c.id)}">
             <div class="blind-card-id">ID: JNP-${String(i+1).padStart(4,'0')}</div>
-            <div class="blind-avatar">${(c.especialidad || 'M').charAt(0).toUpperCase()}</div>
+            <div class="blind-avatar">${escapeHtml((c.especialidad || 'M').charAt(0).toUpperCase())}</div>
             <div class="blind-spec">${escapeHtml(c.especialidad || 'Médico General')}</div>
-            <div class="blind-meta">Nivel alemán: <strong>${c.nivel_aleman || 'B1'}</strong> · Exp: ${c.anos_exp || 2} años · ${c.pais || 'Ecuador'}</div>
+            <div class="blind-meta">Nivel alemán: <strong>${escapeHtml(c.nivel_aleman) || 'B1'}</strong> · Exp: ${escapeHtml(c.anos_exp) || 2} años · ${escapeHtml(c.pais) || 'Ecuador'}</div>
             <div class="blind-tags">
-              <span class="badge badge-info">${c.nivel_aleman || 'B1'}</span>
-              <span class="badge badge-gold">${c.estado_homologacion || 'En Trámite (§ 81a)'}</span>
+              <span class="badge badge-info">${escapeHtml(c.nivel_aleman) || 'B1'}</span>
+              <span class="badge badge-gold">${escapeHtml(c.estado_homologacion) || 'En Trámite (§ 81a)'}</span>
             </div>
             <div style="margin-top:10px; display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-              <button class="btn btn-outline btn-sm" onclick="openCandidateCVModal('${c.id}')" style="font-weight:700; border-radius:8px; font-size:0.75rem;">
+              <button class="btn btn-outline btn-sm" onclick="openCandidateCVModal('${jsAttr(c.id)}')" style="font-weight:700; border-radius:8px; font-size:0.75rem;">
                 📄 Ver CV
               </button>
-              <button class="btn btn-primary btn-sm" onclick="solicitarAsignacionCandidato('${c.id}')" style="background:#801020; border-color:#801020; font-weight:700; border-radius:8px; font-size:0.75rem;">
+              <button class="btn btn-primary btn-sm" onclick="solicitarAsignacionCandidato('${jsAttr(c.id)}')" style="background:#801020; border-color:#801020; font-weight:700; border-radius:8px; font-size:0.75rem;">
                 🎯 Asignar
               </button>
             </div>
@@ -9119,7 +9147,7 @@ function renderEmpCandidatos() {
         <div class="modal-body">
           <div style="display:flex;flex-direction:column;gap:16px;">
             <div class="form-group"><label class="form-label">Fecha propuesta</label>
-              <input class="form-input" type="datetime-local" id="ent-fecha" value="${new Date(Date.now()+7*86400000).toISOString().slice(0,16)}"></div>
+              <input class="form-input" type="datetime-local" id="ent-fecha" value="${escapeHtml(new Date(Date.now()+7*86400000).toISOString().slice(0,16))}"></div>
             <div class="form-group"><label class="form-label">Formato</label>
               <select class="form-select" id="ent-formato"><option>Videollamada (Google Meet con intérprete)</option><option>Presencial en Alemania</option></select></div>
             <div class="form-group"><label class="form-label">Mensaje al asesor y candidato</label>
@@ -9217,7 +9245,7 @@ function openCompanyFeedbackModal(candId) {
           </div>
           <button type="button" onclick="closeModal('modal-company-feedback')" style="background:transparent; border:none; color:#ffffff; font-size:1.4rem; cursor:pointer;">✕</button>
         </div>
-        <form onsubmit="confirmCompanyFeedbackSubmit(event, '${c.id}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:14px;">
+        <form onsubmit="confirmCompanyFeedbackSubmit(event, '${jsAttr(c.id)}')" style="padding:22px 24px; display:flex; flex-direction:column; gap:14px;">
           <div>
             <label class="form-label" style="font-weight:700;">Tipo de Feedback / Valoración:</label>
             <select id="emp-feed-tipo" class="form-input" style="border-radius:10px; width:100%;">
@@ -9293,7 +9321,7 @@ function renderEmpRequerimientos() {
     </div>
 
     <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:24px; padding:28px; box-shadow:0 4px 15px rgba(0,0,0,0.04); max-width:850px;">
-      <form onsubmit="saveEmpresaRequerimientosSubmit(event, '${emp.id}')" style="display:flex; flex-direction:column; gap:20px;">
+      <form onsubmit="saveEmpresaRequerimientosSubmit(event, '${jsAttr(emp.id)}')" style="display:flex; flex-direction:column; gap:20px;">
         
         <div>
           <label style="display:block; font-weight:800; font-size:0.95rem; color:#0f172a; margin-bottom:8px;">
@@ -9392,21 +9420,21 @@ function renderEmpVacantes() {
         <div class="card">
           <div class="card-body" style="display:flex;align-items:center;gap:20px;">
             <div style="flex:1;">
-              <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${v.titulo}</div>
-              <div style="font-size:.875rem;color:var(--slate-500);">${v.especialidad} · Nivel mín. ${v.nivel_aleman}${v.requiere_fsp?' · FSP requerida':''}</div>
-              <div style="font-size:.875rem;color:var(--slate-600);margin-top:4px;">${formatCurrency(v.sueldo_min)}–${formatCurrency(v.sueldo_max)}/mes · ${v.tipo_contrato} · ${v.jornada}</div>
+              <div style="font-size:1rem;font-weight:700;color:var(--slate-900);">${escapeHtml(v.titulo)}</div>
+              <div style="font-size:.875rem;color:var(--slate-500);">${escapeHtml(v.especialidad)} · Nivel mín. ${escapeHtml(v.nivel_aleman)}${v.requiere_fsp?' · FSP requerida':''}</div>
+              <div style="font-size:.875rem;color:var(--slate-600);margin-top:4px;">${escapeHtml(formatCurrency(v.sueldo_min))}–${escapeHtml(formatCurrency(v.sueldo_max))}/mes · ${escapeHtml(v.tipo_contrato)} · ${escapeHtml(v.jornada)}</div>
             </div>
             <div style="text-align:center;">
-              <div style="font-size:1.5rem;font-weight:800;color:var(--gold-600);">${v.vacantes}</div>
+              <div style="font-size:1.5rem;font-weight:800;color:var(--gold-600);">${escapeHtml(v.vacantes)}</div>
               <div style="font-size:.75rem;color:var(--slate-500);">Plaza${v.vacantes>1?'s':''}</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
-              <span class="badge ${v.estado==='Abierta'?'badge-success':v.estado==='Pausada'?'badge-warning':'badge-slate'}">${v.estado}</span>
+              <span class="badge ${v.estado==='Abierta'?'badge-success':v.estado==='Pausada'?'badge-warning':'badge-slate'}">${escapeHtml(v.estado)}</span>
               <div style="display:flex;gap:4px;margin-top:4px;">
-                <button class="btn btn-outline btn-sm" onclick="toggleVacante('${v.id}','${v.estado}')">
+                <button class="btn btn-outline btn-sm" onclick="toggleVacante('${jsAttr(v.id)}','${jsAttr(v.estado)}')">
                   ${v.estado==='Abierta'?'⏸ Pausar':'▶ Abrir'}
                 </button>
-                <button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteVacante('${v.id}')">🗑️</button>
+                <button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteVacante('${jsAttr(v.id)}')">🗑️</button>
               </div>
             </div>
           </div>
@@ -9576,7 +9604,7 @@ function renderPublicStellenportal() {
     return `
       <div class="stellenportal-card animate-fadeInUp">
         <div class="stellenportal-card-img-wrap">
-          <img src="${img}" alt="${escapeHtml(titulo)}" class="stellenportal-card-img" loading="lazy" onerror="this.src='/logo.png'; this.style.objectFit='contain'; this.style.padding='20px';" />
+          <img src="${safeUrl(img)}" alt="${escapeHtml(titulo)}" class="stellenportal-card-img" loading="lazy" onerror="this.src='/logo.png'; this.style.objectFit='contain'; this.style.padding='20px';" />
           <div class="stellenportal-card-tag">${escapeHtml(cat)}</div>
           <div class="stellenportal-card-badge-status">
             <span>●</span> ${plazas} ${plazasText}
@@ -9584,7 +9612,7 @@ function renderPublicStellenportal() {
         </div>
         <div class="stellenportal-card-body">
           <h3 class="stellenportal-card-title">${escapeHtml(titulo)}</h3>
-          ${tituloSub}
+          ${escapeHtml(tituloSub)}
           <div class="stellenportal-card-empresa">
             <span>🏥</span> <span>${escapeHtml(v.empresa || 'Clínicas Asociadas')}</span>
           </div>
@@ -9598,10 +9626,10 @@ function renderPublicStellenportal() {
             ${escapeHtml(desc)}
           </p>
           <div class="stellenportal-card-footer">
-            <button class="stellenportal-btn-detail" onclick="openStellenportalModal('${v.id}')">
+            <button class="stellenportal-btn-detail" onclick="openStellenportalModal('${jsAttr(v.id)}')">
               ${btnDetail}
             </button>
-            <button class="stellenportal-btn-apply" onclick="applyToJobVacancy('${v.id}')">
+            <button class="stellenportal-btn-apply" onclick="applyToJobVacancy('${jsAttr(v.id)}')">
               ${btnApply}
             </button>
           </div>
@@ -9652,7 +9680,7 @@ function openStellenportalModal(idOrVacante, opts = {}) {
 
   content.innerHTML = `
     <!-- HEADER ESTILO CARTERA JN PALABRAS -->
-    <div class="stellenportal-detail-header" style="background: linear-gradient(135deg, rgba(62,8,16,0.95) 0%, rgba(128,16,32,0.88) 100%), url('${img}') center/cover no-repeat;">
+    <div class="stellenportal-detail-header" style="background: linear-gradient(135deg, rgba(62,8,16,0.95) 0%, rgba(128,16,32,0.88) 100%), url('${escapeHtml(img)}') center/cover no-repeat;">
       <div class="stellenportal-detail-header-inner">
         <div style="flex:1;">
           <div style="font-size:0.75rem; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold-400, #fbbf24); margin-bottom:6px; display:flex; align-items:center; gap:8px;">
@@ -9663,7 +9691,7 @@ function openStellenportalModal(idOrVacante, opts = {}) {
           <div class="stellenportal-detail-pills-row" style="margin-top:12px;">
             <span class="stellenportal-detail-pill">📍 ${escapeHtml(lugar)}</span>
             <span class="stellenportal-detail-pill">🗣️ Alemán ${escapeHtml(v.nivel_aleman || 'B1')} (Goethe / telc)</span>
-            <span class="stellenportal-detail-pill">👥 ${v.vacantes || 1} ${v.vacantes > 1 ? 'Plazas' : 'Plaza'}</span>
+            <span class="stellenportal-detail-pill">👥 ${escapeHtml(v.vacantes) || 1} ${v.vacantes > 1 ? 'Plazas' : 'Plaza'}</span>
             <span class="stellenportal-detail-pill">📑 Procedimiento Acelerado § 81a</span>
           </div>
         </div>
@@ -9786,16 +9814,16 @@ function openStellenportalModal(idOrVacante, opts = {}) {
         </div>
 
         <div class="stellenportal-downloads-row">
-          ${isPreview ? '' : `<button class="btn btn-primary" style="background:#801020; border-color:#801020; font-weight:800; padding:10px 24px; box-shadow:0 4px 12px rgba(128,16,32,0.25);" onclick="applyToJobVacancy('${v.id}')">
+          ${isPreview ? '' : `<button class="btn btn-primary" style="background:#801020; border-color:#801020; font-weight:800; padding:10px 24px; box-shadow:0 4px 12px rgba(128,16,32,0.25);" onclick="applyToJobVacancy('${jsAttr(v.id)}')">
             🚀 Postular Ahora a este Puesto
           </button>`}
           <a href="mailto:info@jnpalabras.com?subject=Postulacion%20-%20${encodeURIComponent(v.titulo)}" class="btn btn-outline" style="border-color:#801020; color:#801020; font-weight:700;">
             ✉️ Enviar CV a info@jnpalabras.com
           </a>
-          <button type="button" class="stellenportal-download-btn" onclick="downloadVacantePDF(window._currentStellenportalModalVacante || '${v.id}', 'es')" title="Descargar perfil oficial en español (PDF)">
+          <button type="button" class="stellenportal-download-btn" onclick="downloadVacantePDF(window._currentStellenportalModalVacante || '${jsAttr(v.id)}', 'es')" title="Descargar perfil oficial en español (PDF)">
             <span>📄</span> Descargar perfil en español (PDF)
           </button>
-          <button type="button" class="stellenportal-download-btn" onclick="downloadVacantePDF(window._currentStellenportalModalVacante || '${v.id}', 'de')" title="Offizielles Stellenprofil als PDF herunterladen (Deutsch)">
+          <button type="button" class="stellenportal-download-btn" onclick="downloadVacantePDF(window._currentStellenportalModalVacante || '${jsAttr(v.id)}', 'de')" title="Offizielles Stellenprofil als PDF herunterladen (Deutsch)">
             <span>📄</span> Offizielles Profil herunterladen (PDF DE)
           </button>
         </div>
@@ -9807,8 +9835,8 @@ function openStellenportalModal(idOrVacante, opts = {}) {
           <h4 class="stellenportal-similar-title">Empleos similares en sanidad</h4>
           <div class="stellenportal-similar-grid">
             ${similarJobs.map(sj => `
-              <div class="stellenportal-similar-card" onclick="openStellenportalModal('${sj.id}')">
-                <img src="${sj.imagen || '/logo.png'}" alt="${escapeHtml(sj.titulo)}" class="stellenportal-similar-card-img" onerror="this.src='/logo.png'" />
+              <div class="stellenportal-similar-card" onclick="openStellenportalModal('${jsAttr(sj.id)}')">
+                <img src="${safeUrl(sj.imagen) || '/logo.png'}" alt="${escapeHtml(sj.titulo)}" class="stellenportal-similar-card-img" onerror="this.src='/logo.png'" />
                 <div class="stellenportal-similar-card-body">
                   <div class="stellenportal-similar-card-title">${escapeHtml(sj.titulo_es || sj.titulo)}</div>
                   <div class="stellenportal-similar-card-meta">
@@ -9830,7 +9858,7 @@ function openStellenportalModal(idOrVacante, opts = {}) {
       <div style="display:flex; gap:12px;">
         <button class="btn btn-outline" onclick="closeModal('modal-stellenportal-detail')">${isPreview ? 'Volver al editor' : 'Cerrar'}</button>
         ${isPreview ? '' : `
-        <button class="btn btn-primary" style="background:#801020; border-color:#801020; font-weight:800; padding:10px 24px;" onclick="applyToJobVacancy('${v.id}')">
+        <button class="btn btn-primary" style="background:#801020; border-color:#801020; font-weight:800; padding:10px 24px;" onclick="applyToJobVacancy('${jsAttr(v.id)}')">
           Postular a esta Vacante
         </button>`}
       </div>
@@ -9852,6 +9880,13 @@ function switchStellenportalTab(tabName) {
   panes.forEach(p => p.classList.toggle('active', p.getAttribute('data-tab-pane') === tabName));
 }
 
+// Profesión del test que corresponde a cada categoría de la bolsa de empleo.
+const PROFESION_POR_CATEGORIA = {
+  'Medicina': 'Médico',
+  'Enfermería': 'Enfermero/a',
+  'Quirófano / OTA': 'Asistente Técnico/a de Anestesia'
+};
+
 function applyToJobVacancy(id) {
   const v = DB.getVacanteById(id);
   closeModal('modal-stellenportal-detail');
@@ -9859,14 +9894,11 @@ function applyToJobVacancy(id) {
   openApplicationOffcanvas();
 
   if (v) {
-    if (v.categoria === 'Medicina') {
-      selectProfession('doctor');
-    } else if (v.categoria === 'Enfermería') {
-      selectProfession('nurse');
-    } else if (v.categoria === 'Quirófano / OTA') {
-      selectProfession('nurse');
-    }
-    showToast('Puesto Seleccionado', `Has seleccionado postular a: "${v.titulo}". Completa tu test para coordinar tu entrevista.`, 'info', 5000);
+    const titulo = v.titulo_es || v.titulo;
+    // Se marcan como sugerencia en el test: la persona puede confirmar o elegir otra.
+    State.appVacante = { id: v.id, titulo };
+    State.appSugerencias = { sector: 'Salud / Medicina', profession: PROFESION_POR_CATEGORIA[v.categoria] };
+    showToast('Puesto Seleccionado', `Has seleccionado postular a: "${titulo}". Completa tu test para coordinar tu entrevista.`, 'info', 5000);
   }
 }
 
@@ -9959,9 +9991,9 @@ function renderStellenportalAdmin() {
           }
 
           return `
-            <div class="vacante-admin-card" id="vac-card-${v.id}" data-category="${escapeHtml(v.categoria || '')}">
+            <div class="vacante-admin-card" id="vac-card-${escapeHtml(v.id)}" data-category="${escapeHtml(v.categoria || '')}">
               <div class="vacante-admin-left">
-                <img src="${img}" class="vacante-thumb" alt="${escapeHtml(primaryTitle)}" onerror="this.src='/logo.png';" />
+                <img src="${safeUrl(img)}" class="vacante-thumb" alt="${escapeHtml(primaryTitle)}" onerror="this.src='/logo.png';" />
                 <div>
                   <div style="display:flex; align-items:center; gap:8px;">
                     <span style="font-size:0.75rem; font-weight:800; background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px;">${catTranslated}</span>
@@ -9972,7 +10004,7 @@ function renderStellenportalAdmin() {
                   <div class="vacante-info-title">${escapeHtml(primaryTitle)}</div>
                   ${secondaryTitle ? `<div style="font-size:0.8rem; color:#801020; margin-bottom:4px;">${escapeHtml(secondaryTitle)}</div>` : ''}
                   <div class="vacante-info-sub">
-                    🏥 ${escapeHtml(v.empresa || 'Clínicas Asociadas')} · 📍 ${escapeHtml(v.lugar || v.ubicacion || 'Deutschlandweit')} · 👥 ${v.vacantes || 1} ${plazasLabel}
+                    🏥 ${escapeHtml(v.empresa || 'Clínicas Asociadas')} · 📍 ${escapeHtml(v.lugar || v.ubicacion || 'Deutschlandweit')} · 👥 ${escapeHtml(v.vacantes) || 1} ${plazasLabel}
                   </div>
                   <div style="display:flex; gap:8px; flex-wrap:wrap; font-size:0.75rem;">
                     <span style="background:#fefce8; color:#854d0e; font-weight:700; padding:2px 8px; border-radius:6px;">💰 ${salaryText}</span>
@@ -9982,22 +10014,22 @@ function renderStellenportalAdmin() {
                 </div>
               </div>
               <div class="vacante-admin-actions">
-                <button class="btn btn-sm btn-outline" onclick="toggleVacanteAdmin('${v.id}')" title="Alternar visibilidad en la web">
+                <button class="btn btn-sm btn-outline" onclick="toggleVacanteAdmin('${jsAttr(v.id)}')" title="Alternar visibilidad en la web">
                   ${isAbierta ? t('stellen_btn_pause', '⏸ Pausar') : t('stellen_btn_open', '▶ Abrir')}
                 </button>
-                <button class="btn btn-sm btn-outline" onclick="openStellenportalModal('${v.id}')" title="Previsualizar ficha pública">
+                <button class="btn btn-sm btn-outline" onclick="openStellenportalModal('${jsAttr(v.id)}')" title="Previsualizar ficha pública">
                   ${t('stellen_btn_view', '👁️ Ver')}
                 </button>
-                <button class="btn btn-sm btn-outline" style="border-color:#801020; color:#801020; font-weight:700;" onclick="downloadVacantePDF('${v.id}', '${isDE ? 'de' : 'es'}')" title="Descargar perfil oficial en PDF">
+                <button class="btn btn-sm btn-outline" style="border-color:#801020; color:#801020; font-weight:700;" onclick="downloadVacantePDF('${jsAttr(v.id)}', '${isDE ? 'de' : 'es'}')" title="Descargar perfil oficial en PDF">
                   ${t('stellen_btn_pdf', '📄 PDF')}
                 </button>
-                <button class="btn btn-sm btn-outline" style="border-color:#3b82f6; color:#2563eb;" onclick="openEditVacanteModal('${v.id}')" title="Editar puesto y plantilla">
+                <button class="btn btn-sm btn-outline" style="border-color:#3b82f6; color:#2563eb;" onclick="openEditVacanteModal('${jsAttr(v.id)}')" title="Editar puesto y plantilla">
                   ${t('stellen_btn_edit', '✏️ Editar')}
                 </button>
-                <button class="btn btn-sm btn-outline" style="border-color:#10b981; color:#059669;" onclick="jumpToMatchingForVacante('${v.id}')" title="Buscar candidatos compatibles con IA">
+                <button class="btn btn-sm btn-outline" style="border-color:#10b981; color:#059669;" onclick="jumpToMatchingForVacante('${jsAttr(v.id)}')" title="Buscar candidatos compatibles con IA">
                   ${t('stellen_btn_match', '🎯 Matching')}
                 </button>
-                <button class="btn btn-sm btn-outline" style="border-color:#ef4444; color:#dc2626;" onclick="deleteVacanteAdmin('${v.id}')" title="Eliminar vacante">
+                <button class="btn btn-sm btn-outline" style="border-color:#ef4444; color:#dc2626;" onclick="deleteVacanteAdmin('${jsAttr(v.id)}')" title="Eliminar vacante">
                   🗑️
                 </button>
               </div>
@@ -10062,12 +10094,12 @@ function openEditVacanteModal(id) {
           <button type="button" onclick="closeModal('modal-edit-vacante-dialog')" style="background:transparent; border:none; color:#ffffff; font-size:1.4rem; cursor:pointer;">✕</button>
         </div>
 
-        <form onsubmit="handleSaveVacanteSubmit(event, '${v.id || ''}')" style="padding:24px 28px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:16px;">
+        <form onsubmit="handleSaveVacanteSubmit(event, '${jsAttr(v.id) || ''}')" style="padding:24px 28px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:16px;">
           <div style="background:#fdf2f4; border:1px solid #fecdd3; border-radius:14px; padding:14px 18px;">
             <label style="display:block; font-size:0.85rem; font-weight:800; color:#801020; margin-bottom:6px;">⭐ Cargar desde Plantilla Oficial JN Palabras</label>
             <select class="form-input" style="border-radius:10px; width:100%; background:#ffffff;" onchange="applyTemplateToVacanteForm(this.value)">
               <option value="">-- Seleccionar puesto oficial de cartera --</option>
-              ${templates.map(t => `<option value="${t.slug}">${escapeHtml(t.titulo_es || t.titulo)} (${escapeHtml(t.categoria)})</option>`).join('')}
+              ${templates.map(t => `<option value="${escapeHtml(t.slug)}">${escapeHtml(t.titulo_es || t.titulo)} (${escapeHtml(t.categoria)})</option>`).join('')}
             </select>
           </div>
 
@@ -10099,7 +10131,7 @@ function openEditVacanteModal(id) {
             <div>
               <label class="form-label" style="font-weight:700;">Nivel de alemán mínimo</label>
               <select id="vac-form-nivel" class="form-input" style="border-radius:10px; width:100%;">
-                ${['A2', 'B1', 'B2', 'C1'].map(n => `<option value="${n}" ${v.nivel_aleman === n ? 'selected' : ''}>${n}</option>`).join('')}
+                ${['A2', 'B1', 'B2', 'C1'].map(n => `<option value="${escapeHtml(n)}" ${v.nivel_aleman === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -10126,7 +10158,7 @@ function openEditVacanteModal(id) {
             </div>
             <div>
               <label class="form-label" style="font-weight:700;">Plazas</label>
-              <input type="number" id="vac-form-plazas" class="form-input" style="border-radius:10px; width:100%;" min="1" value="${v.vacantes || 1}" required />
+              <input type="number" id="vac-form-plazas" class="form-input" style="border-radius:10px; width:100%;" min="1" value="${escapeHtml(v.vacantes) || 1}" required />
             </div>
             <div>
               <label class="form-label" style="font-weight:700;">Estado en web pública</label>
@@ -10177,8 +10209,8 @@ function openEditVacanteModal(id) {
 
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:8px; padding-top:14px; border-top:1px solid #e2e8f0;">
             <div style="display:flex; gap:8px;">
-              <button type="button" class="btn btn-outline" onclick="previewVacanteFromForm('${v.id || ''}')">👁️ Previsualizar</button>
-              <button type="button" class="btn btn-outline" style="border-color:#801020; color:#801020; font-weight:700;" onclick="previewVacantePDFFromForm('${v.id || ''}')" title="Descargar PDF con la plantilla oficial">📄 Descargar PDF</button>
+              <button type="button" class="btn btn-outline" onclick="previewVacanteFromForm('${jsAttr(v.id) || ''}')">👁️ Previsualizar</button>
+              <button type="button" class="btn btn-outline" style="border-color:#801020; color:#801020; font-weight:700;" onclick="previewVacantePDFFromForm('${jsAttr(v.id) || ''}')" title="Descargar PDF con la plantilla oficial">📄 Descargar PDF</button>
             </div>
             <div style="display:flex; gap:10px;">
               <button type="button" class="btn btn-outline" onclick="closeModal('modal-edit-vacante-dialog')">Cancelar</button>
@@ -10891,7 +10923,7 @@ function openPrintFallback(jobTitle, htmlContent) {
     <html lang="es">
     <head>
       <meta charset="UTF-8">
-      <title>${jobTitle} - JN Palabras Consulting</title>
+      <title>${escapeHtml(jobTitle)} - JN Palabras Consulting</title>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     </head>
     <body>
@@ -10926,12 +10958,12 @@ function renderEmpEntrevistas() {
             <div class="card-body" style="display:flex;align-items:center;gap:20px;">
               <div style="font-size:2.5rem;">📅</div>
               <div style="flex:1;">
-                <div style="font-size:1rem;font-weight:700;">${e.vacante}</div>
-                <div style="font-size:.875rem;color:var(--slate-500);">Candidato ID: JNP-0001 · ${e.empresa}</div>
-                <div style="font-size:.8125rem;color:var(--slate-400);margin-top:4px;">📅 ${new Date(e.fecha_propuesta).toLocaleString('es-ES')}</div>
+                <div style="font-size:1rem;font-weight:700;">${escapeHtml(e.vacante)}</div>
+                <div style="font-size:.875rem;color:var(--slate-500);">Candidato ID: JNP-0001 · ${escapeHtml(e.empresa)}</div>
+                <div style="font-size:.8125rem;color:var(--slate-400);margin-top:4px;">📅 ${escapeHtml(new Date(e.fecha_propuesta).toLocaleString('es-ES'))}</div>
               </div>
-              <span class="badge ${e.estado==='Confirmada'?'badge-success':'badge-warning'}">${e.estado}</span>
-              ${e.enlace?`<a href="${e.enlace}" target="_blank" class="btn btn-primary btn-sm">🎥 Unirse</a>`:''}
+              <span class="badge ${e.estado==='Confirmada'?'badge-success':'badge-warning'}">${escapeHtml(e.estado)}</span>
+              ${e.enlace?`<a href="${safeUrl(e.enlace)}" target="_blank" class="btn btn-primary btn-sm">🎥 Unirse</a>`:''}
             </div>
           </div>
         `).join('')}</div>`
@@ -10949,7 +10981,7 @@ function renderEmpFeedback() {
           <select class="form-select"><option>JNP-0001 – Anestesiólogo Senior</option></select></div>
         <div class="form-group"><label class="form-label">Calificación general (1–5 ⭐)</label>
           <div style="display:flex;gap:8px;" id="star-rating">
-            ${[1,2,3,4,5].map(n => `<button onclick="setStars(${n})" id="star-${n}" style="font-size:1.75rem;color:var(--gold-300);background:none;border:none;cursor:pointer;">⭐</button>`).join('')}
+            ${[1,2,3,4,5].map(n => `<button onclick="setStars(${jsAttr(n)})" id="star-${escapeHtml(n)}" style="font-size:1.75rem;color:var(--gold-300);background:none;border:none;cursor:pointer;">⭐</button>`).join('')}
           </div>
         </div>
         <div class="form-group"><label class="form-label">Nivel de alemán (impresión)</label>
@@ -11033,8 +11065,8 @@ function cabeceraAliado(titulo, subtitulo) {
     <div class="page-header" style="background:linear-gradient(to bottom right, var(--theme-sidebar-bg), #7c2d12); color:#fff; padding:24px; border-radius:var(--radius-lg); margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
       <div>
         <div style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--theme-sidebar-text); margin-bottom:4px;">Panel de Aliados</div>
-        <h1 style="font-size:1.5rem; font-weight:700; margin:0;">${titulo}</h1>
-        <p style="font-size:0.875rem; color:var(--theme-sidebar-text); margin-top:4px;">${subtitulo}</p>
+        <h1 style="font-size:1.5rem; font-weight:700; margin:0;">${escapeHtml(titulo)}</h1>
+        <p style="font-size:0.875rem; color:var(--theme-sidebar-text); margin-top:4px;">${escapeHtml(subtitulo)}</p>
       </div>
       <div style="text-align:right;">
         <div style="font-size:.75rem; color:var(--theme-sidebar-text); margin-bottom:6px;">Tu enlace del test: <span data-enlace-aliado style="font-family:monospace;">…</span></div>
@@ -11063,7 +11095,7 @@ function renderSocioRegistro() {
             <select class="form-select" id="sc-spec">${PROFESIONES_REFERIDO.map(p => `<option>${p}</option>`).join('')}</select>
           </div>
           <div class="form-group"><label class="form-label">Nivel de alemán</label>
-            <select class="form-select" id="sc-nivel">${NIVELES_ALEMAN.map(n => `<option>${n}</option>`).join('')}</select>
+            <select class="form-select" id="sc-nivel">${NIVELES_ALEMAN.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</select>
           </div>
           <div class="form-group"><label class="form-label">Edad</label><input class="form-input" type="number" min="18" max="70" id="sc-edad" placeholder="30"></div>
           <div class="form-group"><label class="form-label">Años de experiencia</label><input class="form-input" type="number" min="0" max="50" id="sc-exp" placeholder="3"></div>
@@ -11198,7 +11230,7 @@ async function enviarExcelAliado() {
     <div style="font-weight:700;margin-bottom:8px;">Resultado: ${creados} registrado(s) · ${duplicados} ya registrado(s) · ${errores} con error</div>
     <div class="data-table-wrapper" style="max-height:280px;overflow:auto;">
       <table class="data-table"><thead><tr><th>Fila</th><th>Nombre</th><th>Resultado</th></tr></thead>
-      <tbody>${resultados.map(x => `<tr><td>${x.fila}</td><td>${esc(x.nombre)}</td><td><span class="badge ${etiqueta[x.estado][1]}">${etiqueta[x.estado][0]}</span>${x.error ? ` <span style="font-size:.75rem;color:var(--slate-500);">${esc(x.error)}</span>` : ''}</td></tr>`).join('')}</tbody></table>
+      <tbody>${resultados.map(x => `<tr><td>${escapeHtml(x.fila)}</td><td>${esc(x.nombre)}</td><td><span class="badge ${etiqueta[x.estado][1]}">${etiqueta[x.estado][0]}</span>${x.error ? ` <span style="font-size:.75rem;color:var(--slate-500);">${esc(x.error)}</span>` : ''}</td></tr>`).join('')}</tbody></table>
     </div>`;
   showToast('Carga completada', `${creados} candidato(s) registrados.`, creados ? 'success' : 'info');
   DB.init(true).catch(() => {});
@@ -11227,7 +11259,7 @@ function renderSocioReferidos() {
           const st = estadoReferido(c);
           const pct = progresoFase(c.estado_proceso);
           return `
-            <div class="referral-item" style="border-radius:0;border-bottom:1px solid var(--slate-100);cursor:pointer;" onclick="abrirPerfilReferido('${esc(c.id)}')">
+            <div class="referral-item" style="border-radius:0;border-bottom:1px solid var(--slate-100);cursor:pointer;" onclick="abrirPerfilReferido('${jsAttr(c.id)}')">
               <div class="avatar" style="background:${getAvatarColor(c.nombre)}">${esc(getInitials(c.nombre))}</div>
               <div class="referral-info">
                 <div class="referral-name">${esc(c.nombre)}</div>
@@ -11257,7 +11289,7 @@ function abrirPerfilReferido(id) {
   const preguntas = (c.detalles_aplicacion && Array.isArray(c.detalles_aplicacion.preguntas_test)) ? c.detalles_aplicacion.preguntas_test : [];
   const docs = (DB.get().documentos || []).filter(d => d.id_candidato === c.id);
   const docBadge = e => e === 'Aprobado' ? ['Validado', 'badge-success'] : e === 'Rechazado' ? ['Rechazado', 'badge-danger'] : ['En revisión', 'badge-warning'];
-  const fila = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${k}</span><strong style="text-align:right;">${v ? esc(v) : '—'}</strong></div>`;
+  const fila = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${escapeHtml(k)}</span><strong style="text-align:right;">${v ? esc(v) : '—'}</strong></div>`;
   const html = `
     <div class="modal-overlay visible open" id="modal-perfil-referido" role="dialog" aria-modal="true" style="z-index:9999;" onclick="if(event.target===this) this.remove()">
       <div class="modal modal-card" style="max-width:720px;width:95%;max-height:90vh;overflow:auto;border-radius:20px;padding:28px;background:#fff;">
@@ -11309,11 +11341,11 @@ function tablaTramos(c, editable) {
       <thead><tr><th>Tramo</th><th>%</th><th>Importe</th><th>Estado</th><th>Fecha de pago</th>${editable ? '<th></th>' : ''}</tr></thead>
       <tbody>${(c.tramos || []).map(t => `
         <tr>
-          <td>${esc(t.concepto)}</td><td>${t.porcentaje} %</td>
-          <td style="font-weight:700;">${formatEuros(t.monto, c.moneda)}</td>
-          <td><span class="badge ${t.estado === 'Pagado' ? 'badge-success' : 'badge-warning'}">${t.estado}</span></td>
-          <td>${t.fecha_pago ? formatDateTime(t.fecha_pago) : '—'}${t.referencia_pago ? `<div style="font-size:.75rem;color:var(--slate-500);">Ref: ${esc(t.referencia_pago)}</div>` : ''}</td>
-          ${editable ? `<td>${t.estado === 'Pagado' || c.estado === 'Cancelada' ? '' : `<button class="btn btn-outline btn-sm" onclick="marcarTramoPagado('${esc(c.id)}','${esc(t.id)}')">Marcar pagado</button>`}</td>` : ''}
+          <td>${esc(t.concepto)}</td><td>${escapeHtml(t.porcentaje)} %</td>
+          <td style="font-weight:700;">${escapeHtml(formatEuros(t.monto, c.moneda))}</td>
+          <td><span class="badge ${t.estado === 'Pagado' ? 'badge-success' : 'badge-warning'}">${escapeHtml(t.estado)}</span></td>
+          <td>${t.fecha_pago ? escapeHtml(formatDateTime(t.fecha_pago)) : '—'}${t.referencia_pago ? `<div style="font-size:.75rem;color:var(--slate-500);">Ref: ${esc(t.referencia_pago)}</div>` : ''}</td>
+          ${editable ? `<td>${t.estado === 'Pagado' || c.estado === 'Cancelada' ? '' : `<button class="btn btn-outline btn-sm" onclick="marcarTramoPagado('${jsAttr(c.id)}','${jsAttr(t.id)}')">Marcar pagado</button>`}</td>` : ''}
         </tr>`).join('')}
       </tbody>
     </table>`;
@@ -11328,9 +11360,9 @@ function renderSocioComisiones() {
     ${cabeceraAliado('Mis Comisiones', 'Tus comisiones por candidato y el estado de pago de cada tramo')}
     <div class="commission-card" style="background:linear-gradient(135deg,var(--slate-900),var(--slate-800));margin-bottom:24px;">
       <div style="display:flex;gap:40px;flex-wrap:wrap;">
-        <div><div class="commission-amount">${formatEuros(t.total)}</div><div class="commission-label">Total generado</div></div>
-        <div><div class="commission-amount" style="color:var(--success);">${formatEuros(t.pagado)}</div><div class="commission-label">Cobrado</div></div>
-        <div><div class="commission-amount" style="color:var(--warning);">${formatEuros(t.pendiente)}</div><div class="commission-label">Pendiente de cobro</div></div>
+        <div><div class="commission-amount">${escapeHtml(formatEuros(t.total))}</div><div class="commission-label">Total generado</div></div>
+        <div><div class="commission-amount" style="color:var(--success);">${escapeHtml(formatEuros(t.pagado))}</div><div class="commission-label">Cobrado</div></div>
+        <div><div class="commission-amount" style="color:var(--warning);">${escapeHtml(formatEuros(t.pendiente))}</div><div class="commission-label">Pendiente de cobro</div></div>
         <div><div class="commission-amount" style="color:var(--gold-400);" id="socio-pct">…</div><div class="commission-label">Tu % de referencia</div></div>
       </div>
     </div>
@@ -11338,10 +11370,10 @@ function renderSocioComisiones() {
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <div style="font-weight:700;">${esc(c.candidato || 'Candidato')}${c.empresa ? ` · ${esc(c.empresa)}` : ''}</div>
-            <div style="font-size:.8rem;color:var(--slate-500);">${c.porcentaje} % de ${formatEuros(c.importe_facturado, c.moneda)} facturados · generada el ${formatDateTime(c.fecha_devengamiento)}</div>
+            <div style="font-weight:700;">${esc(c.candidato || 'Candidato')}${c.empresa ? escapeHtml(` · ${esc(c.empresa)}`) : ''}</div>
+            <div style="font-size:.8rem;color:var(--slate-500);">${escapeHtml(c.porcentaje)} % de ${escapeHtml(formatEuros(c.importe_facturado, c.moneda))} facturados · generada el ${escapeHtml(formatDateTime(c.fecha_devengamiento))}</div>
           </div>
-          <div style="text-align:right;"><div style="font-weight:800;color:var(--gold-600);">${formatEuros(c.monto, c.moneda)}</div>
+          <div style="text-align:right;"><div style="font-weight:800;color:var(--gold-600);">${escapeHtml(formatEuros(c.monto, c.moneda))}</div>
             <span class="badge ${c.estado === 'Pagada' ? 'badge-success' : c.estado === 'Cancelada' ? 'badge-danger' : 'badge-warning'}">${esc(c.estado)}</span></div>
         </div>
         <div class="data-table-wrapper">${tablaTramos(c, false)}</div>
@@ -11393,8 +11425,8 @@ async function cargarRecursosAliados() {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <span class="badge badge-slate">${esc(d.tipo)} · ${tamanoLegible(d.tamano || 0)}</span>
           <div style="display:flex;gap:6px;">
-            ${esAdmin ? `<button class="btn btn-outline btn-sm" onclick="borrarRecursoAliados('${esc(d.id)}')">🗑️</button>` : ''}
-            <button class="btn btn-outline-gold btn-sm" onclick="descargarRecursoAliados('${esc(d.id)}')">⬇️ Descargar</button>
+            ${esAdmin ? `<button class="btn btn-outline btn-sm" onclick="borrarRecursoAliados('${jsAttr(d.id)}')">🗑️</button>` : ''}
+            <button class="btn btn-outline-gold btn-sm" onclick="descargarRecursoAliados('${jsAttr(d.id)}')">⬇️ Descargar</button>
           </div>
         </div>
       </div>
@@ -11508,7 +11540,7 @@ function abrirNuevoCandidato() {
           <div class="form-group"><label class="form-label">Profesión</label>
             <select class="form-select" id="ac-especialidad">${PROFESIONES_REFERIDO.map(p => `<option>${p}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Nivel de alemán</label>
-            <select class="form-select" id="ac-aleman">${NIVELES_ALEMAN.map(n => `<option>${n}</option>`).join('')}</select></div>
+            <select class="form-select" id="ac-aleman">${NIVELES_ALEMAN.map(n => `<option>${escapeHtml(n)}</option>`).join('')}</select></div>
           <div class="form-group"><label class="form-label">Edad</label><input class="form-input" type="number" min="18" max="70" id="ac-edad"></div>
           <div class="form-group"><label class="form-label">Años de experiencia</label><input class="form-input" type="number" min="0" max="50" id="ac-exp"></div>
           <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Asesor asignado</label>
@@ -11536,7 +11568,7 @@ async function guardarAltaCandidato() {
   if (!nombre || !correo || !pais) { showToast('Faltan datos', 'Nombre, correo y país son obligatorios.', 'error'); return; }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { showToast('Correo no válido', 'Revisa el correo electrónico.', 'error'); return; }
   const existente = DB.getCandidatos().find(c => String(c.correo || '').trim().toLowerCase() === correo);
-  if (existente) { showToast('Ya registrado', `Ya existe un candidato con ese correo: ${escapeHtml(existente.nombre)}.`, 'warning', 6000); return; }
+  if (existente) { showToast('Ya registrado', `Ya existe un candidato con ese correo: ${existente.nombre}.`, 'warning', 6000); return; }
   const idAsesor = v('ac-asesor');
   const asesor = idAsesor ? DB.getUsuarios().find(u => u.id === idAsesor) : null;
   const edad = parseInt(v('ac-edad'), 10);
@@ -11559,7 +11591,7 @@ async function guardarAltaCandidato() {
     foto: getInitials(nombre)
   });
   btn.disabled = false;
-  if (!nuevo || !nuevo.id) { showToast('Error', 'No se pudo guardar el candidato.', 'error'); return; }
+  if (!nuevo || !nuevo.id) { showToast('No se pudo guardar', DB.errorCandidato, 'error', 7000); return; }
   if (idAsesor && State.currentUser && idAsesor !== State.currentUser.id) {
     DB.addNotificacion({ id_usuario_dest: idAsesor, tipo: 'Nuevo_Candidato', titulo: '🎯 Nuevo Candidato Asignado', mensaje: `${nombre} (${pais}) fue añadido y asignado a tu cartera por ${State.currentUser.nombre}.` });
   }
@@ -11602,15 +11634,15 @@ async function pintarAliadosEquipo() {
         const r = resumenReferidos(DB.getCandidatosBySocio(a.id));
         const t = totalesComisiones(todas.filter(c => c.id_socio === a.id));
         return `
-          <tr style="cursor:pointer;" onclick="verPerfilAliado('${esc(a.id)}')">
+          <tr style="cursor:pointer;" onclick="verPerfilAliado('${jsAttr(a.id)}')">
             <td><div style="display:flex;align-items:center;gap:10px;">
               <div class="avatar" style="background:${getAvatarColor(a.nombre)}">${esc(getInitials(a.nombre_agencia || a.nombre))}</div>
               <div><div style="font-weight:700;">${esc(a.nombre_agencia || a.nombre)}</div><div style="font-size:.78rem;color:var(--slate-500);">${esc(a.nombre)} · ${esc(a.correo)}</div></div>
             </div></td>
             <td>${esc(a.pais_operacion || '—')}</td>
-            <td style="font-weight:700;">${r.total}</td><td>${r.revision}</td><td>${r.proceso}</td><td>${r.colocados}</td>
-            <td>${formatEuros(t.total)}<div style="font-size:.75rem;color:var(--slate-500);">${formatEuros(t.pendiente)} pendiente</div></td>
-            <td style="text-align:right;"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); verPerfilAliado('${esc(a.id)}')">Ver perfil</button></td>
+            <td style="font-weight:700;">${escapeHtml(r.total)}</td><td>${escapeHtml(r.revision)}</td><td>${escapeHtml(r.proceso)}</td><td>${escapeHtml(r.colocados)}</td>
+            <td>${escapeHtml(formatEuros(t.total))}<div style="font-size:.75rem;color:var(--slate-500);">${escapeHtml(formatEuros(t.pendiente))} pendiente</div></td>
+            <td style="text-align:right;"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation(); verPerfilAliado('${jsAttr(a.id)}')">Ver perfil</button></td>
           </tr>`;
       }).join('')}</tbody>
     </table></div></div>` : `<div class="card"><div class="card-body" style="color:var(--slate-500);">Aún no hay aliados. Se crean en Gestión de Usuarios con el rol "Socio".</div></div>`}`;
@@ -11644,7 +11676,7 @@ function pintarPerfilAliado(id) {
   const r = resumenReferidos(cands);
   const coms = (DB.get().comisiones || []).filter(c => c.id_socio === id);
   const t = totalesComisiones(coms);
-  const dato = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${k}</span><strong style="text-align:right;word-break:break-all;">${v ? esc(v) : '—'}</strong></div>`;
+  const dato = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--slate-100);font-size:.875rem;"><span style="color:var(--slate-500);">${escapeHtml(k)}</span><strong style="text-align:right;word-break:break-all;">${v ? esc(v) : '—'}</strong></div>`;
   const asesorDe = c => c.nombre_asesor || (DB.getUsuarios().find(u => u.id === c.id_asesor) || {}).nombre || 'Sin asignar';
   cont.innerHTML = `
     <button class="btn btn-outline btn-sm" style="margin-bottom:16px;" data-aliado="${esc(a.id)}" onclick="volverListaAliados()">← Todos los aliados</button>
@@ -11658,15 +11690,15 @@ function pintarPerfilAliado(id) {
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${esAdmin ? `<button class="btn" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);" onclick="verCobroAliado('${esc(a.id)}')">🏦 Datos de cobro</button>` : ''}
-        <button class="btn" style="background:var(--gold-500);color:var(--wine-900);font-weight:700;" onclick="abrirModalComision('${esc(a.id)}')">➕ Comisión</button>
+        ${esAdmin ? `<button class="btn" style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);" onclick="verCobroAliado('${jsAttr(a.id)}')">🏦 Datos de cobro</button>` : ''}
+        <button class="btn" style="background:var(--gold-500);color:var(--wine-900);font-weight:700;" onclick="abrirModalComision('${jsAttr(a.id)}')">➕ Comisión</button>
       </div>
     </div>
     <div class="grid grid-4" style="margin-bottom:24px;">
-      <div class="kpi-card kpi-gold"><div class="kpi-icon">👥</div><div class="kpi-label">Candidatos agregados</div><div class="kpi-value">${r.total}</div></div>
-      <div class="kpi-card kpi-danger"><div class="kpi-icon">⏳</div><div class="kpi-label">En revisión</div><div class="kpi-value">${r.revision}</div></div>
-      <div class="kpi-card kpi-info"><div class="kpi-icon">🚀</div><div class="kpi-label">En proceso</div><div class="kpi-value">${r.proceso}</div></div>
-      <div class="kpi-card kpi-success"><div class="kpi-icon">✅</div><div class="kpi-label">Colocados</div><div class="kpi-value">${r.colocados}</div></div>
+      <div class="kpi-card kpi-gold"><div class="kpi-icon">👥</div><div class="kpi-label">Candidatos agregados</div><div class="kpi-value">${escapeHtml(r.total)}</div></div>
+      <div class="kpi-card kpi-danger"><div class="kpi-icon">⏳</div><div class="kpi-label">En revisión</div><div class="kpi-value">${escapeHtml(r.revision)}</div></div>
+      <div class="kpi-card kpi-info"><div class="kpi-icon">🚀</div><div class="kpi-label">En proceso</div><div class="kpi-value">${escapeHtml(r.proceso)}</div></div>
+      <div class="kpi-card kpi-success"><div class="kpi-icon">✅</div><div class="kpi-label">Colocados</div><div class="kpi-value">${escapeHtml(r.colocados)}</div></div>
     </div>
     <div class="grid grid-2" style="align-items:start;margin-bottom:24px;">
       <div class="card">
@@ -11678,20 +11710,20 @@ function pintarPerfilAliado(id) {
           ${dato('Descartados', String(r.descartados))}
           <div style="margin-top:14px;font-size:.8rem;color:var(--slate-500);">Enlace del test de este aliado</div>
           <div style="display:flex;gap:8px;margin-top:6px;"><input class="form-input" readonly value="${esc(a.enlace)}" style="font-family:monospace;font-size:.8rem;">
-            <button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('${esc(a.enlace)}').then(()=>showToast('Copiado','Enlace copiado.','success'))">Copiar</button></div>
-          ${esAdmin ? `<button class="btn btn-outline btn-sm" style="margin-top:14px;" onclick="editUser('${esc(a.id)}')">✏️ Editar datos del aliado</button>` : ''}
+            <button class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('${jsAttr(a.enlace)}').then(()=>showToast('Copiado','Enlace copiado.','success'))">Copiar</button></div>
+          ${esAdmin ? `<button class="btn btn-outline btn-sm" style="margin-top:14px;" onclick="editUser('${jsAttr(a.id)}')">✏️ Editar datos del aliado</button>` : ''}
         </div>
       </div>
       <div class="card">
         <div class="card-header"><h3 style="font-size:1rem;font-weight:700;">💰 Comisiones</h3></div>
         <div class="card-body">
           <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px;">
-            <div><div style="font-size:1.25rem;font-weight:800;color:var(--gold-600);">${formatEuros(t.total)}</div><div style="font-size:.75rem;color:var(--slate-500);">Generado</div></div>
-            <div><div style="font-size:1.25rem;font-weight:800;color:var(--success);">${formatEuros(t.pagado)}</div><div style="font-size:.75rem;color:var(--slate-500);">Pagado</div></div>
-            <div><div style="font-size:1.25rem;font-weight:800;color:var(--danger);">${formatEuros(t.pendiente)}</div><div style="font-size:.75rem;color:var(--slate-500);">Pendiente</div></div>
+            <div><div style="font-size:1.25rem;font-weight:800;color:var(--gold-600);">${escapeHtml(formatEuros(t.total))}</div><div style="font-size:.75rem;color:var(--slate-500);">Generado</div></div>
+            <div><div style="font-size:1.25rem;font-weight:800;color:var(--success);">${escapeHtml(formatEuros(t.pagado))}</div><div style="font-size:.75rem;color:var(--slate-500);">Pagado</div></div>
+            <div><div style="font-size:1.25rem;font-weight:800;color:var(--danger);">${escapeHtml(formatEuros(t.pendiente))}</div><div style="font-size:.75rem;color:var(--slate-500);">Pendiente</div></div>
           </div>
           ${coms.length ? coms.map(c => `<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--slate-100);font-size:.85rem;">
-              <span>${esc(c.candidato)}</span><span><strong>${formatEuros(c.monto, c.moneda)}</strong> <span class="badge ${c.estado === 'Pagada' ? 'badge-success' : c.estado === 'Cancelada' ? 'badge-danger' : 'badge-warning'}">${esc(c.estado)}</span></span></div>`).join('')
+              <span>${esc(c.candidato)}</span><span><strong>${escapeHtml(formatEuros(c.monto, c.moneda))}</strong> <span class="badge ${c.estado === 'Pagada' ? 'badge-success' : c.estado === 'Cancelada' ? 'badge-danger' : 'badge-warning'}">${esc(c.estado)}</span></span></div>`).join('')
             : '<p style="font-size:.85rem;color:var(--slate-500);margin:0;">Sin comisiones todavía.</p>'}
           <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="navigateTo('${State.activeRole === 'Admin' ? 'admin-comisiones' : 'super-comisiones'}')">Gestionar comisiones →</button>
         </div>
@@ -11699,21 +11731,21 @@ function pintarPerfilAliado(id) {
     </div>
     <div class="card">
       <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <h3 style="font-size:1rem;font-weight:700;margin:0;">👥 Candidatos de este aliado (${r.total})</h3>
+        <h3 style="font-size:1rem;font-weight:700;margin:0;">👥 Candidatos de este aliado (${escapeHtml(r.total)})</h3>
         ${r.total ? `<div class="search-bar" style="max-width:260px;"><span class="search-bar-icon">🔍</span><input class="form-input" placeholder="Buscar candidato..." oninput="filterTable(this,'aliado-cands-body')"></div>` : ''}
       </div>
       ${r.total ? `<div class="data-table-wrapper"><table class="data-table">
         <thead><tr><th>Candidato</th><th>Profesión</th><th>Alemán</th><th>Puntaje</th><th>Fase</th><th>Estado</th><th>Asesor</th><th>Alta</th><th>Origen</th></tr></thead>
         <tbody id="aliado-cands-body">${cands.map(c => {
           const st = estadoReferido(c);
-          return `<tr style="cursor:pointer;" onclick="abrirCandidatoDesdeAliado('${esc(c.id)}')" title="Abrir ficha del candidato">
+          return `<tr style="cursor:pointer;" onclick="abrirCandidatoDesdeAliado('${jsAttr(c.id)}')" title="Abrir ficha del candidato">
             <td><div style="font-weight:700;">${esc(c.nombre)}</div><div style="font-size:.75rem;color:var(--slate-500);">${esc([c.correo, c.pais].filter(Boolean).join(' · '))}</div></td>
             <td>${esc(c.especialidad || '—')}</td><td>${esc(c.nivel_aleman || '—')}</td>
-            <td>${c.puntaje_elegibilidad != null ? `${c.puntaje_elegibilidad} pts` : '—'}</td>
+            <td>${c.puntaje_elegibilidad != null ? escapeHtml(`${c.puntaje_elegibilidad} pts`) : '—'}</td>
             <td style="font-size:.8rem;">${esc(c.estado_proceso || 'Lead Nuevo')}</td>
             <td><span class="badge ${st.cls}">${st.txt}</span></td>
             <td style="font-size:.8rem;">${esc(asesorDe(c))}</td>
-            <td style="font-size:.8rem;">${c.fecha_alta ? formatDateTime(String(c.fecha_alta).split('T')[0]) : '—'}</td>
+            <td style="font-size:.8rem;">${c.fecha_alta ? escapeHtml(formatDateTime(String(c.fecha_alta).split('T')[0])) : '—'}</td>
             <td style="font-size:.75rem;color:var(--slate-500);">${esc(c.origen === 'Enlace de aliado' ? 'Enlace' : c.origen === 'Aliado' ? 'Registro del aliado' : (c.origen || '—'))}</td>
           </tr>`;
         }).join('')}</tbody></table></div>`
@@ -11754,25 +11786,25 @@ async function pintarComisionesEquipo() {
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div>
-            <div style="font-size:1rem;font-weight:700;color:var(--slate-900);cursor:pointer;" onclick="verPerfilAliado('${esc(a.id)}')" title="Ver perfil del aliado">🤝 ${esc(a.nombre_agencia || a.nombre)} <span style="font-size:.75rem;font-weight:600;color:var(--gold-600);">Ver perfil →</span></div>
-            <div style="font-size:.8125rem;color:var(--slate-500);">${esc([a.nombre, a.pais_operacion].filter(Boolean).join(' · '))} · ${a.porcentaje_comision != null ? `${a.porcentaje_comision} % de referencia` : 'sin % de referencia'} · ${nRef} referido(s)</div>
+            <div style="font-size:1rem;font-weight:700;color:var(--slate-900);cursor:pointer;" onclick="verPerfilAliado('${jsAttr(a.id)}')" title="Ver perfil del aliado">🤝 ${esc(a.nombre_agencia || a.nombre)} <span style="font-size:.75rem;font-weight:600;color:var(--gold-600);">Ver perfil →</span></div>
+            <div style="font-size:.8125rem;color:var(--slate-500);">${esc([a.nombre, a.pais_operacion].filter(Boolean).join(' · '))} · ${a.porcentaje_comision != null ? escapeHtml(`${a.porcentaje_comision} % de referencia`) : 'sin % de referencia'} · ${nRef} referido(s)</div>
           </div>
           <div style="display:flex;gap:16px;align-items:center;">
-            <div style="text-align:center;"><div style="font-weight:800;color:var(--gold-600);">${formatEuros(t.total)}</div><div style="font-size:.7rem;color:var(--slate-500);">Generado</div></div>
-            <div style="text-align:center;"><div style="font-weight:800;color:var(--success);">${formatEuros(t.pagado)}</div><div style="font-size:.7rem;color:var(--slate-500);">Pagado</div></div>
-            <div style="text-align:center;"><div style="font-weight:800;color:var(--danger);">${formatEuros(t.pendiente)}</div><div style="font-size:.7rem;color:var(--slate-500);">Pendiente</div></div>
-            ${esAdmin ? `<button class="btn btn-outline btn-sm" onclick="verCobroAliado('${esc(a.id)}')">🏦 Datos de cobro</button>` : ''}
-            <button class="btn btn-outline-gold btn-sm" onclick="abrirModalComision('${esc(a.id)}')">➕ Comisión</button>
+            <div style="text-align:center;"><div style="font-weight:800;color:var(--gold-600);">${escapeHtml(formatEuros(t.total))}</div><div style="font-size:.7rem;color:var(--slate-500);">Generado</div></div>
+            <div style="text-align:center;"><div style="font-weight:800;color:var(--success);">${escapeHtml(formatEuros(t.pagado))}</div><div style="font-size:.7rem;color:var(--slate-500);">Pagado</div></div>
+            <div style="text-align:center;"><div style="font-weight:800;color:var(--danger);">${escapeHtml(formatEuros(t.pendiente))}</div><div style="font-size:.7rem;color:var(--slate-500);">Pendiente</div></div>
+            ${esAdmin ? `<button class="btn btn-outline btn-sm" onclick="verCobroAliado('${jsAttr(a.id)}')">🏦 Datos de cobro</button>` : ''}
+            <button class="btn btn-outline-gold btn-sm" onclick="abrirModalComision('${jsAttr(a.id)}')">➕ Comisión</button>
           </div>
         </div>
         ${coms.length ? coms.map(c => `
           <div style="padding:12px 20px;border-top:1px solid var(--slate-100);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-              <div><strong>${esc(c.candidato)}</strong>${c.empresa ? ` · ${esc(c.empresa)}` : ''}
-                <span style="font-size:.8rem;color:var(--slate-500);"> — ${c.porcentaje} % de ${formatEuros(c.importe_facturado, c.moneda)} = <strong>${formatEuros(c.monto, c.moneda)}</strong></span></div>
+              <div><strong>${esc(c.candidato)}</strong>${c.empresa ? escapeHtml(` · ${esc(c.empresa)}`) : ''}
+                <span style="font-size:.8rem;color:var(--slate-500);"> — ${escapeHtml(c.porcentaje)} % de ${escapeHtml(formatEuros(c.importe_facturado, c.moneda))} = <strong>${escapeHtml(formatEuros(c.monto, c.moneda))}</strong></span></div>
               <div style="display:flex;gap:8px;align-items:center;">
                 <span class="badge ${c.estado === 'Pagada' ? 'badge-success' : c.estado === 'Cancelada' ? 'badge-danger' : 'badge-warning'}">${esc(c.estado)}</span>
-                ${c.estado !== 'Cancelada' && c.estado !== 'Pagada' ? `<button class="btn btn-outline btn-sm" onclick="cancelarComision('${esc(c.id)}')">Cancelar</button>` : ''}
+                ${c.estado !== 'Cancelada' && c.estado !== 'Pagada' ? `<button class="btn btn-outline btn-sm" onclick="cancelarComision('${jsAttr(c.id)}')">Cancelar</button>` : ''}
               </div>
             </div>
             <div class="data-table-wrapper">${tablaTramos(c, true)}</div>
@@ -11785,7 +11817,7 @@ function filaTramoHtml(t = {}) {
   return `
     <div class="tramo-fila" style="display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-bottom:8px;">
       <input class="form-input tramo-concepto" placeholder="Concepto (p. ej. Firma de contrato)" value="${esc(t.concepto || '')}">
-      <input class="form-input tramo-pct" type="number" min="0" max="100" step="0.01" placeholder="%" value="${t.porcentaje ?? ''}" oninput="actualizarResumenComision()">
+      <input class="form-input tramo-pct" type="number" min="0" max="100" step="0.01" placeholder="%" value="${escapeHtml(t.porcentaje) ?? ''}" oninput="actualizarResumenComision()">
       <button class="btn btn-outline btn-sm" onclick="this.parentElement.remove(); actualizarResumenComision();">✕</button>
     </div>`;
 }
@@ -11830,7 +11862,7 @@ function rellenarCandidatosComision() {
   const a = _aliadosEquipo.find(x => x.id === idAliado);
   const cands = idAliado ? DB.getCandidatosBySocio(idAliado) : [];
   $('com-candidato').innerHTML = cands.length
-    ? cands.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}${c.empresa_asignada_nombre ? ` · ${esc(c.empresa_asignada_nombre)}` : ''} (${esc(c.estado_proceso || '')})</option>`).join('')
+    ? cands.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}${c.empresa_asignada_nombre ? escapeHtml(` · ${esc(c.empresa_asignada_nombre)}`) : ''} (${esc(c.estado_proceso || '')})</option>`).join('')
     : `<option value="">${idAliado ? 'Este aliado no tiene referidos' : 'Elige primero un aliado'}</option>`;
   if (a && a.porcentaje_comision != null && !$('com-pct').value) $('com-pct').value = a.porcentaje_comision;
   actualizarResumenComision();
@@ -11852,7 +11884,7 @@ function actualizarResumenComision() {
   const monto = facturado * pct / 100;
   const tramos = leerTramosComision();
   const suma = tramos.reduce((s, t) => s + t.porcentaje, 0);
-  el.innerHTML = `Comisión total: <strong>${formatEuros(monto)}</strong><br>
+  el.innerHTML = `Comisión total: <strong>${escapeHtml(formatEuros(monto))}</strong><br>
     ${tramos.map(t => `${esc(t.concepto)}: ${formatEuros(monto * t.porcentaje / 100)}`).join(' · ')}<br>
     <span style="color:${Math.abs(suma - 100) < 0.01 ? 'var(--success)' : 'var(--danger)'};">Los tramos suman ${Math.round(suma * 100) / 100} %</span>`;
 }
@@ -12085,6 +12117,7 @@ function closeApplicationOffcanvas() {
 function initApplicationOffcanvas() {
   State.appStep = 0;
   State.appAnswers = {}; State.appAnswersLabels = {};
+  State.appVacante = null; State.appSugerencias = {};
   renderApplicationStep();
 }
 
@@ -12135,7 +12168,7 @@ function renderApplicationStep() {
       <div class="test-question interactive-question" style="font-size:1.5rem; margin-bottom:24px;">${stepData.question}</div>
       <div class="test-options">
         ${options.map(opt => `
-          <div class="test-option" onclick="selectAppOption('${stepData.id}', '${opt.value}', this)">
+          <div class="test-option${(State.appSugerencias || {})[stepData.id] === opt.label ? ' selected' : ''}" onclick="selectAppOption('${jsAttr(stepData.id)}', '${jsAttr(opt.value)}', this)">
             <span class="test-option-icon">${opt.icon}</span>
             <span>${opt.label}</span>
           </div>
@@ -12156,7 +12189,10 @@ function selectAppOption(questionId, value, el) {
   let cleanLabel = '';
   const currentStep = OFF_CANVAS_STEPS.find(s => s.id === questionId);
   if (currentStep && currentStep.options) {
-    const opt = currentStep.options.find(o => String(o.value) === String(value));
+    // Varias opciones comparten puntuación (todas las sanitarias valen 5): manda el texto de la que se pulsó.
+    const pulsada = el ? (el.querySelector('span:last-child')?.textContent || '').trim() : '';
+    const opt = currentStep.options.find(o => o.label === pulsada && String(o.value) === String(value))
+      || currentStep.options.find(o => String(o.value) === String(value));
     if (opt) cleanLabel = opt.label;
   }
   if (!cleanLabel && el) {
@@ -12185,8 +12221,8 @@ function selectAppOption(questionId, value, el) {
       container.id = 'otros-input-container';
       container.style.cssText = 'margin-top:16px; display:flex; flex-direction:column; gap:12px; animation: fadeIn 0.3s ease;';
       container.innerHTML = `
-        <input type="text" id="otros-input-field" class="form-control" placeholder="Por favor especifica..." style="width:100%; padding:12px; border:1px solid var(--slate-300); border-radius:8px; font-size:1rem;" autocomplete="off" onkeydown="if(event.key==='Enter') submitOtrosOption('${questionId}', '${value}')">
-        <button class="btn btn-primary" onclick="submitOtrosOption('${questionId}', '${value}')" style="width:100%">Continuar</button>
+        <input type="text" id="otros-input-field" class="form-control" placeholder="Por favor especifica..." style="width:100%; padding:12px; border:1px solid var(--slate-300); border-radius:8px; font-size:1rem;" autocomplete="off" onkeydown="if(event.key==='Enter') submitOtrosOption('${jsAttr(questionId)}', '${jsAttr(value)}')">
+        <button class="btn btn-primary" onclick="submitOtrosOption('${jsAttr(questionId)}', '${jsAttr(value)}')" style="width:100%">Continuar</button>
       `;
       const optionsDiv = document.querySelector('#application-offcanvas-content .test-options');
       optionsDiv.parentNode.insertBefore(container, optionsDiv.nextSibling);
@@ -12395,8 +12431,10 @@ function rejectGdpr() {
 // ──────────────────────────────────────────────────────────────────
 // MODAL REGISTRO CANDIDATO (desde web pública)
 // ──────────────────────────────────────────────────────────────────
+let _enviandoSolicitud = false;
 async function submitRegistration(e) {
   e?.preventDefault();
+  if (_enviandoSolicitud) return; // evita dobles envíos mientras el servidor responde
   const nombre = ($('reg-nombre')?.value || '').trim();
   const pais   = ($('reg-pais')?.value || '').trim();
   const correo = ($('reg-correo')?.value || '').trim();
@@ -12448,6 +12486,7 @@ async function submitRegistration(e) {
   const detallesAplicacion = {
     fecha_aplicacion: new Date().toISOString(),
     puntaje: totalScore,
+    vacante: State.appVacante || undefined,
     es_elegible: totalScore >= 20,
     datos_personales: {
       nombre,
@@ -12471,7 +12510,11 @@ async function submitRegistration(e) {
     ]
   };
 
-  await DB.createCandidato({ 
+  const notaVacante = State.appVacante ? ` Postula a la vacante: ${State.appVacante.titulo}.` : '';
+  const btnEnviar = document.querySelector('#modal-registro-candidato .modal-footer .btn-primary');
+  _enviandoSolicitud = true;
+  if (btnEnviar) btnEnviar.disabled = true;
+  const creado = await DB.createCandidato({ 
     nombre, 
     pais, 
     ciudad: pais,
@@ -12485,7 +12528,7 @@ async function submitRegistration(e) {
     foto: getInitials(nombre), 
     anos_exp: anosExp,
     correo,
-    notas_internas: comentarios ? `[Aplicación Web] Comentarios del candidato: ${comentarios}` : '[Aplicación Web] Solicitud completada. Pendiente llamada de 1er contacto.',
+    notas_internas: (comentarios ? `[Aplicación Web] Comentarios del candidato: ${comentarios}` : '[Aplicación Web] Solicitud completada. Pendiente llamada de 1er contacto.') + notaVacante,
     telefono,
     // Solo se guarda la edad exacta si la escribió; el rango del test queda en respuestas_elegibilidad.age
     edad: edad ? parseInt(edad, 10) : null,
@@ -12504,6 +12547,14 @@ async function submitRegistration(e) {
     detalles_aplicacion: detallesAplicacion,
     ref: refAliadoGuardado() || undefined
   });
+  _enviandoSolicitud = false;
+  if (btnEnviar) btnEnviar.disabled = false;
+
+  // Si no llegó al servidor se dice, y el formulario queda abierto con sus datos para reintentar.
+  if (!creado || !creado.id) {
+    showToast('No se pudo enviar tu solicitud', `${DB.errorCandidato} Tus datos siguen en el formulario: pulsa "Enviar" otra vez.`, 'error', 10000);
+    return;
+  }
 
   // Con sesión se notifica desde aquí; sin sesión (web pública) lo hace el servidor.
   const asesores = !DB.getSession() ? [] : DB.getUsuarios().filter(u => (u.roles || []).includes('Super Asesor') || (u.roles || []).includes('Asesor'));
@@ -12520,6 +12571,7 @@ async function submitRegistration(e) {
   State.appAnswers = {};
   State.appAnswersLabels = {};
   State.appAnswersDetailed = {};
+  State.appVacante = null; State.appSugerencias = {};
   State.appStep = 0;
   
   closeModal('modal-registro-candidato');
@@ -12785,13 +12837,13 @@ function openCandidateDocumentViewer(candId, docId) {
     if (doc.fileData.startsWith('data:image')) {
       docContentHtml = `
         <div style="text-align:center;padding:24px;background:#0f172a;min-height:480px;display:flex;align-items:center;justify-content:center;">
-          <img src="${doc.fileData}" alt="${escapeHtml(doc.nombre)}" style="max-width:100%;max-height:550px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.5);object-fit:contain;" />
+          <img src="${safeUrl(doc.fileData)}" alt="${escapeHtml(doc.nombre)}" style="max-width:100%;max-height:550px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.5);object-fit:contain;" />
         </div>
       `;
     } else {
       docContentHtml = `
         <div style="background:#f1f5f9;height:580px;">
-          <iframe src="${doc.fileData}" style="width:100%;height:100%;border:none;" title="${escapeHtml(doc.nombre)}"></iframe>
+          <iframe src="${safeUrl(doc.fileData)}" style="width:100%;height:100%;border:none;" title="${escapeHtml(doc.nombre)}"></iframe>
         </div>
       `;
     }
@@ -12841,11 +12893,11 @@ function openCandidateDocumentViewer(candId, docId) {
                 </div>
                 <div style="grid-column:span 2;">
                   <div style="font-size:0.65rem;font-weight:700;color:#64748b;text-transform:uppercase;">Apellidos y Nombres</div>
-                  <div style="font-weight:800;color:#0f172a;font-size:0.95rem;">${escapeHtml(c.nombre).toUpperCase()}</div>
+                  <div style="font-weight:800;color:#0f172a;font-size:0.95rem;">${escapeHtml(String(c.nombre || "").toUpperCase())}</div>
                 </div>
                 <div>
                   <div style="font-size:0.65rem;font-weight:700;color:#64748b;text-transform:uppercase;">Nacionalidad</div>
-                  <div style="font-weight:800;color:#0f172a;">${escapeHtml(pais).toUpperCase()}</div>
+                  <div style="font-weight:800;color:#0f172a;">${escapeHtml(String(pais || "").toUpperCase())}</div>
                 </div>
                 <div>
                   <div style="font-size:0.65rem;font-weight:700;color:#64748b;text-transform:uppercase;">Lugar Expedición</div>
@@ -12864,7 +12916,7 @@ function openCandidateDocumentViewer(candId, docId) {
 
             <!-- MRZ (Machine Readable Zone) -->
             <div style="background:#f1f5f9;padding:12px 18px;font-family:monospace;font-size:0.75rem;letter-spacing:2px;color:#334155;line-height:1.4;overflow-x:auto;">
-              <div>P&lt;ESP${lastName.toUpperCase()}&lt;&lt;${(c.nombre || '').split(' ')[0].toUpperCase()}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</div>
+              <div>P&lt;ESP${escapeHtml(lastName.toUpperCase())}&lt;&lt;${escapeHtml((c.nombre || '').split(' ')[0].toUpperCase())}&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</div>
               <div>94821048&lt;8ESP9405128F2812318&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;04</div>
             </div>
 
@@ -12891,7 +12943,7 @@ function openCandidateDocumentViewer(candId, docId) {
 
             <div style="text-align:center;font-size:0.9rem;color:#334155;line-height:1.6;margin-bottom:18px;">
               En nombre de Su Majestad el Rey y por la autoridad que le confiere la Ley del Estado, la Universidad certifica que:
-              <div style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:10px 0;letter-spacing:0.5px;">${escapeHtml(c.nombre).toUpperCase()}</div>
+              <div style="font-size:1.25rem;font-weight:900;color:#0f172a;margin:10px 0;letter-spacing:0.5px;">${escapeHtml(String(c.nombre || "").toUpperCase())}</div>
               ha superado con éxito el plan de estudios conducente al grado de:
               <div style="font-size:1.1rem;font-weight:800;color:#801020;margin-top:6px;">GRADUADA EN ENFERMERÍA (GERIATRÍA)</div>
               <div style="font-size:0.8rem;color:#64748b;">Mención en Cuidados Geriátricos y Atención a Personas en Situación de Dependencia</div>
@@ -13003,8 +13055,8 @@ function openCandidateDocumentViewer(candId, docId) {
           </div>
           <div style="display:inline-flex;gap:12px;margin-top:20px;background:#ffffff;border:1px solid #e2e8f0;padding:10px 18px;border-radius:12px;font-size:0.8rem;color:#475569;flex-wrap:wrap;justify-content:center;">
             <span>Categoría: <strong>${escapeHtml(doc.categoria || 'Documentación')}</strong></span>
-            <span>Tamaño: <strong>${doc.tamano || '1.4 MB'}</strong></span>
-            <span>Fecha: <strong>${doc.fecha || 'Reciente'}</strong></span>
+            <span>Tamaño: <strong>${escapeHtml(doc.tamano) || '1.4 MB'}</strong></span>
+            <span>Fecha: <strong>${escapeHtml(doc.fecha) || 'Reciente'}</strong></span>
           </div>
         </div>
       `;
@@ -13029,7 +13081,7 @@ function openCandidateDocumentViewer(candId, docId) {
           
           <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
             <span style="font-size:0.75rem;font-weight:800;padding:4px 12px;border-radius:10px;background:#ffffff;color:#801020;">
-              ${doc.badgeLabel || doc.estado || 'VALIDADO'}
+              ${escapeHtml(doc.badgeLabel) || escapeHtml(doc.estado) || 'VALIDADO'}
             </span>
             <button onclick="closeModal('modal-view-candidate-doc')" style="background:transparent;border:none;color:#ffffff;font-size:1.5rem;cursor:pointer;line-height:1;padding:4px;" title="Cerrar">✕</button>
           </div>
@@ -13039,16 +13091,16 @@ function openCandidateDocumentViewer(candId, docId) {
         <div style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;flex-shrink:0;font-size:0.8rem;">
           <div style="display:flex;align-items:center;gap:14px;color:#64748b;">
             <span>Tipo: <strong style="color:#1e293b;">${escapeHtml(doc.categoria || 'PDF Oficial')}</strong></span>
-            <span>Tamaño: <strong style="color:#1e293b;">${doc.tamano || '1.4 MB'}</strong></span>
+            <span>Tamaño: <strong style="color:#1e293b;">${escapeHtml(doc.tamano) || '1.4 MB'}</strong></span>
             <span>Auditoría: <strong style="color:#15803d;">ZAV Conforme</strong></span>
           </div>
 
           <div style="display:flex;align-items:center;gap:8px;">
-            <button class="btn btn-outline btn-xs" onclick="printCandidateDocument('${c.id}', '${doc.id}')" style="border-radius:10px;display:inline-flex;align-items:center;gap:5px;font-weight:700;">
+            <button class="btn btn-outline btn-xs" onclick="printCandidateDocument('${jsAttr(c.id)}', '${jsAttr(doc.id)}')" style="border-radius:10px;display:inline-flex;align-items:center;gap:5px;font-weight:700;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
               Imprimir
             </button>
-            <button class="btn btn-primary btn-xs" onclick="downloadCandidateDocument('${c.id}', '${doc.id}')" style="background:#801020;border-color:#801020;border-radius:10px;display:inline-flex;align-items:center;gap:5px;font-weight:700;">
+            <button class="btn btn-primary btn-xs" onclick="downloadCandidateDocument('${jsAttr(c.id)}', '${jsAttr(doc.id)}')" style="background:#801020;border-color:#801020;border-radius:10px;display:inline-flex;align-items:center;gap:5px;font-weight:700;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
               Descargar Archivo
             </button>
@@ -13198,15 +13250,15 @@ function openReassignAdvisorModal(candId) {
           <label class="form-label" style="font-size:0.8rem;font-weight:700;">Asesor Oficial JN Palabras</label>
           <select class="form-select" id="reassign-advisor-select" style="width:100%;padding:10px;border-radius:12px;border:1px solid #cbd5e1;font-weight:600;">
             ${asesores.map(a => `
-              <option value="${a.id}" ${a.id === currentAdvisorId || a.nombre === c.nombre_asesor ? 'selected' : ''}>
-                👤 ${a.nombre} (${a.roles ? a.roles.join(', ') : 'Asesor'}) · ${a.correo}
+              <option value="${escapeHtml(a.id)}" ${a.id === currentAdvisorId || a.nombre === c.nombre_asesor ? 'selected' : ''}>
+                👤 ${escapeHtml(a.nombre)} (${a.roles ? escapeHtml(a.roles.join(', ')) : 'Asesor'}) · ${escapeHtml(a.correo)}
               </option>
             `).join('')}
           </select>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
           <button class="btn btn-outline" onclick="closeModal('modal-reassign-advisor')">Cancelar</button>
-          <button class="btn btn-primary" onclick="confirmReassignAdvisor('${c.id}')" style="background:#801020;border-color:#801020;font-weight:700;border-radius:12px;padding:8px 20px;">
+          <button class="btn btn-primary" onclick="confirmReassignAdvisor('${jsAttr(c.id)}')" style="background:#801020;border-color:#801020;font-weight:700;border-radius:12px;padding:8px 20px;">
             Guardar Asignación
           </button>
         </div>
@@ -13264,10 +13316,10 @@ function openUploadDocModal(cId) {
           <button onclick="closeModal('modal-upload-candidate-doc')" style="background:transparent;border:none;color:#ffffff;font-size:1.4rem;cursor:pointer;line-height:1;">✕</button>
         </div>
 
-        <form onsubmit="handleCandidateDocUploadSubmit(event, '${c.id}')" style="padding:24px;display:flex;flex-direction:column;gap:16px;">
+        <form onsubmit="handleCandidateDocUploadSubmit(event, '${jsAttr(c.id)}')" style="padding:24px;display:flex;flex-direction:column;gap:16px;">
           <div>
             <label style="display:block;font-size:0.85rem;font-weight:700;color:#334155;margin-bottom:6px;">Categoría del Documento</label>
-            <select id="upload-doc-categoria" class="form-input" style="width:100%;border-radius:12px;padding:10px 14px;" required onchange="handleDocCategoryChange(this.value, '${escapeHtml(c.nombre)}')">
+            <select id="upload-doc-categoria" class="form-input" style="width:100%;border-radius:12px;padding:10px 14px;" required onchange="handleDocCategoryChange(this.value, '${jsAttr(c.nombre)}')">
               <option value="Identificación Oficial">Pasaporte Vigente / Identificación Oficial</option>
               <option value="Formación Médica">Título Universitario / Diploma Apostillado</option>
               <option value="Competencia Lingüística">Certificado de Idioma Alemán (Goethe / telc)</option>
@@ -13281,7 +13333,7 @@ function openUploadDocModal(cId) {
 
           <div>
             <label style="display:block;font-size:0.85rem;font-weight:700;color:#334155;margin-bottom:6px;">Nombre del Archivo</label>
-            <input type="text" id="upload-doc-nombre" class="form-input" style="width:100%;border-radius:12px;padding:10px 14px;" value="${initialFilename}" placeholder="Ej: Pasaporte_${lastName}.pdf" required />
+            <input type="text" id="upload-doc-nombre" class="form-input" style="width:100%;border-radius:12px;padding:10px 14px;" value="${escapeHtml(initialFilename)}" placeholder="Ej: Pasaporte_${escapeHtml(lastName)}.pdf" required />
           </div>
 
           <div>

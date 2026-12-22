@@ -1317,11 +1317,11 @@
 <!-- ══════════════════════════════════════════════════════════
      SCRIPTS
      ══════════════════════════════════════════════════════════ -->
-  <script src="/js/i18n.js?v=v47"></script>
-  <script src="/js/db.js?v=v47"></script>
-  <script src="/js/icons.js?v=v47"></script>
-  <script src="/js/mockData.js?v=v47"></script>
-  <script src="/js/main.js?v=v47"></script>
+  <script src="/js/i18n.js?v=v48"></script>
+  <script src="/js/db.js?v=v48"></script>
+  <script src="/js/icons.js?v=v48"></script>
+  <script src="/js/mockData.js?v=v48"></script>
+  <script src="/js/main.js?v=v48"></script>
 
   <!-- OFFCANVAS INTERACTIVO -->
   <div class="offcanvas-overlay" id="application-overlay" onclick="closeApplicationOffcanvas()"></div>
@@ -1481,10 +1481,10 @@
     if (summaryBox) {
       summaryBox.innerHTML = `
         <div style="font-weight:700; color:var(--wine-900); margin-bottom:6px;">📋 Resumen de Solicitud #${nuevaEmpresa.id.slice(-6)}</div>
-        <div><strong>Institución:</strong> ${nuevaEmpresa.nombre_clinica} (${nuevaEmpresa.ciudad}, ${nuevaEmpresa.region_alemania})</div>
-        <div><strong>Responsable:</strong> ${nuevaEmpresa.contacto_nombre} · ${nuevaEmpresa.contacto_cargo}</div>
-        <div><strong>Plazas solicitadas:</strong> ${plazas} (${especialidades.join(', ')})</div>
-        <div><strong>Nivel Alemán:</strong> ${nivelAleman}</div>
+        <div><strong>Institución:</strong> ${escapeHtml(nuevaEmpresa.nombre_clinica)} (${escapeHtml(nuevaEmpresa.ciudad)}, ${escapeHtml(nuevaEmpresa.region_alemania)})</div>
+        <div><strong>Responsable:</strong> ${escapeHtml(nuevaEmpresa.contacto_nombre)} · ${escapeHtml(nuevaEmpresa.contacto_cargo)}</div>
+        <div><strong>Plazas solicitadas:</strong> ${escapeHtml(plazas)} (${escapeHtml(especialidades.join(', '))})</div>
+        <div><strong>Nivel Alemán:</strong> ${escapeHtml(nivelAleman)}</div>
         <div><strong>Fecha sugerida reunión:</strong> ${fechaReunion ? new Date(fechaReunion).toLocaleString() : 'A coordinar'}</div>
       `;
     }
@@ -1582,7 +1582,7 @@
     const headers = Object.keys(rows[0] || {});
     const thead = document.getElementById('excel-preview-thead');
     if (thead) {
-      thead.innerHTML = `<tr>${headers.map(h => `<th style="padding:6px 10px; background:#f1f5f9; color:#334155;">${h}</th>`).join('')}</tr>`;
+      thead.innerHTML = `<tr>${headers.map(h => `<th style="padding:6px 10px; background:#f1f5f9; color:#334155;">${escapeHtml(h)}</th>`).join('')}</tr>`;
     }
 
     const tbody = document.getElementById('excel-preview-tbody');
@@ -1590,7 +1590,7 @@
       const sample = rows.slice(0, 5);
       tbody.innerHTML = sample.map(r => `
         <tr>
-          ${headers.map(h => `<td style="padding:6px 10px; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${r[h]}</td>`).join('')}
+          ${headers.map(h => `<td style="padding:6px 10px; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r[h])}</td>`).join('')}
         </tr>
       `).join('') + (rows.length > 5 ? `<tr><td colspan="${headers.length}" style="text-align:center; color:#64748b; font-style:italic; padding:6px;">... y ${rows.length - 5} registros más</td></tr>` : '');
     }

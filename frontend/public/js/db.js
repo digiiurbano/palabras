@@ -852,7 +852,12 @@ const DB = {
     });
   },
 
+  // Motivo del último fallo de createCandidato, listo para mostrar.
+  errorCandidato: '',
+
+  // Devuelve el candidato creado, o null si no llegó al servidor (nunca se finge un alta local).
   async createCandidato(data) {
+    this.errorCandidato = '';
     try {
       const res = await fetch(`${API_URL}/api/candidatos`, {
         method: 'POST',
@@ -866,17 +871,13 @@ const DB = {
         db.candidatos.push(nuevo);
         return nuevo;
       }
+      const cuerpo = await res.json().catch(() => ({}));
+      this.errorCandidato = res.status < 500 && cuerpo.error ? `${String(cuerpo.error).replace(/\.$/, '')}.` : 'El servidor no pudo guardar los datos.';
     } catch (e) {
-      console.warn('Error creando candidato en API, guardando en memoria');
+      console.warn('Error creando candidato en API:', e.message);
+      this.errorCandidato = 'No hay conexión con el servidor.';
     }
-
-    // Fallback
-    const db = this.get();
-    const nuevo = { ...data, id: 'c-' + Date.now(), fecha_alta: new Date().toISOString().split('T')[0], consentimiento_gdpr: true };
-    if (!db.candidatos) db.candidatos = [];
-    db.candidatos.push(nuevo);
-    this.save(db);
-    return nuevo;
+    return null;
   },
 
   async updateCandidato(id, data) {
